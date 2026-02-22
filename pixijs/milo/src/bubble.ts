@@ -1,4 +1,5 @@
 import { Container, Graphics, Text, TextStyle } from "pixi.js";
+import { playRandomBark } from "./bark-audio.ts";
 
 /** Strip markdown syntax to plain text for the speech bubble. */
 function stripMarkdown(text: string): string {
@@ -98,6 +99,7 @@ export class SpeechBubble {
     this._visible = true;
     this.animStart = performance.now();
     this.animating = "in";
+    playRandomBark();
     this.typing = true;
     this.typingDoneAt = 0;
     this.waitingToHide = false;

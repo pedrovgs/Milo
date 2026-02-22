@@ -10,6 +10,7 @@ import {
   AnimationState,
   preloadAllAnimations,
 } from "./animations.ts";
+import { createNoRepeatPicker } from "./random.ts";
 
 const GREETINGS = [
   "Hi! 👋",
@@ -26,7 +27,11 @@ const GREETINGS = [
 
 (async () => {
   const app = new Application();
-  await app.init({ backgroundAlpha: 0, resizeTo: window });
+  await app.init({
+    backgroundAlpha: 0,
+    resizeTo: window,
+    preference: "webgl",
+  });
   document.getElementById("pixi-container")!.appendChild(app.canvas);
 
   const animations = await preloadAllAnimations();
@@ -34,7 +39,10 @@ const GREETINGS = [
   const firstTextures = animations.get(IDLE_ANIMATIONS[0])!;
   const character = new Sprite(firstTextures[0]);
   character.anchor.set(0.5, 1);
-  character.position.set(app.screen.width - character.width * 0.5 / 2, app.screen.height);
+  character.position.set(
+    app.screen.width - (character.width * 0.5) / 2,
+    app.screen.height,
+  );
   character.scale.set(0.5);
   app.stage.addChild(character);
 
@@ -44,7 +52,8 @@ const GREETINGS = [
     character.y - character.height * character.scale.y - 100,
   );
   app.stage.addChild(bubble.container);
-  bubble.show(GREETINGS[Math.floor(Math.random() * GREETINGS.length)]);
+  const pickGreeting = createNoRepeatPicker(GREETINGS);
+  bubble.show(pickGreeting());
 
   const animState = new AnimationState(animations, character, firstTextures);
   const messageQueue = new MessageQueue();

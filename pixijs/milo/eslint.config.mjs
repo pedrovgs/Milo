@@ -3,7 +3,7 @@ import prettier from "eslint-plugin-prettier/recommended";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist"] },
+  { ignores: ["dist", "src-tauri"] },
   {
     extends: [
       js.configs.recommended,

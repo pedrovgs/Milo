@@ -1,4 +1,5 @@
 import { Assets, Sprite, Texture } from "pixi.js";
+import { createNoRepeatPicker } from "./random.ts";
 
 export const IDLE_ANIMATIONS = ["idle1", "idle2", "idle3", "idle4", "idle5"];
 export const BARK_ANIMATIONS = ["bark1", "bark2", "bark3"];
@@ -11,7 +12,7 @@ export async function loadAnimationTextures(name: string): Promise<Texture[]> {
   for (let i = 1; i <= FRAMES_PER_ANIMATION; i++) {
     const frameNum = String(i).padStart(3, "0");
     const texture = await Assets.load(
-      `/assets/${name}/${name}-frame-${frameNum}.png`,
+      `assets/${name}/${name}-frame-${frameNum}.png`,
     );
     textures.push(texture);
   }
@@ -38,6 +39,8 @@ export class AnimationState {
 
   private readonly animations: Map<string, Texture[]>;
   private readonly character: Sprite;
+  private readonly pickIdleName: () => string;
+  private readonly pickBarkName: () => string;
 
   constructor(
     animations: Map<string, Texture[]>,
@@ -47,6 +50,8 @@ export class AnimationState {
     this.animations = animations;
     this.character = character;
     this.currentTextures = initialTextures;
+    this.pickIdleName = createNoRepeatPicker(IDLE_ANIMATIONS);
+    this.pickBarkName = createNoRepeatPicker(BARK_ANIMATIONS);
   }
 
   get pausing(): boolean {
@@ -63,12 +68,12 @@ export class AnimationState {
 
   startBark(): void {
     this._barking = true;
-    this.startAnimation(this.pickRandom(BARK_ANIMATIONS));
+    this.startAnimation(this.animations.get(this.pickBarkName())!);
   }
 
   startIdle(): void {
     this._barking = false;
-    this.startAnimation(this.pickRandom(IDLE_ANIMATIONS));
+    this.startAnimation(this.animations.get(this.pickIdleName())!);
   }
 
   advanceFrame(now: number): boolean {
@@ -104,10 +109,5 @@ export class AnimationState {
   private randomFrameDuration(): number {
     const speed = 0.75 + Math.random() * 0.5;
     return Math.round(FRAME_DURATION_MS / speed);
-  }
-
-  private pickRandom(names: string[]): Texture[] {
-    const name = names[Math.floor(Math.random() * names.length)];
-    return this.animations.get(name)!;
   }
 }

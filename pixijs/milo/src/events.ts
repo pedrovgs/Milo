@@ -101,16 +101,22 @@ const TOOL_MESSAGES: Record<string, string[]> = {
   ],
 };
 
+import { createNoRepeatPicker } from "./random.ts";
+
+const toolMessagePickers = new Map<string[], () => string>();
 function pickRandom(arr: string[]): string {
-  return arr[Math.floor(Math.random() * arr.length)];
+  let picker = toolMessagePickers.get(arr);
+  if (!picker) {
+    picker = createNoRepeatPicker(arr);
+    toolMessagePickers.set(arr, picker);
+  }
+  return picker();
 }
 
 /** Extract a short filename from a full path. */
 function shortPath(filePath: string): string {
   const parts = filePath.split("/");
-  return parts.length > 1
-    ? parts.slice(-2).join("/")
-    : parts[parts.length - 1];
+  return parts.length > 1 ? parts.slice(-2).join("/") : parts[parts.length - 1];
 }
 
 /** Extract context from tool_input to enrich the random message. */
@@ -262,7 +268,9 @@ export class MessageQueue {
 
     // Unlock on terminal events
     if (SESSION_UNLOCK_KINDS.has(msg.kind)) {
-      console.log(`[milo] Session ${sessionId} completed, will unlock after drain`);
+      console.log(
+        `[milo] Session ${sessionId} completed, will unlock after drain`,
+      );
     }
 
     this.queue.push(msg);
@@ -286,7 +294,9 @@ export class MessageQueue {
       console.log(`[milo] Queue size: ${this.queue.length} (-1)`);
     }
     if (this.queue.length === 0 && this.activeSessionId) {
-      console.log(`[milo] Queue empty, unlocked from session ${this.activeSessionId}`);
+      console.log(
+        `[milo] Queue empty, unlocked from session ${this.activeSessionId}`,
+      );
       this.activeSessionId = null;
     }
     return msg;

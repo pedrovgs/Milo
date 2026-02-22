@@ -5,6 +5,7 @@ import * as path from "path";
 import * as os from "os";
 
 const ANIMATIONS_DIR = path.resolve(__dirname, "../../../pixijs/art/animations");
+const PUBLIC_ASSETS_DIR = path.resolve(__dirname, "../../../pixijs/milo/public/assets");
 const TARGET_FPS = 24;
 
 interface CliArgs {
@@ -171,18 +172,38 @@ async function removeBackground(inputPath: string, outputPath: string, threshold
     }
   }
 
+  removeBluePixels(data, width, height);
+
   await sharp(data, { raw: { width, height, channels: 4 } })
     .png()
     .toFile(outputPath);
 }
 
+function removeBluePixels(data: Buffer, width: number, height: number): void {
+  for (let i = 0; i < width * height; i++) {
+    const idx = i * 4;
+    if (data[idx + 3] === 0) continue;
+
+    const r = data[idx];
+    const g = data[idx + 1];
+    const b = data[idx + 2];
+
+    // Remove pixels where blue channel dominates over red and green
+    if (b > 60 && b > r * 1.3 && b > g * 1.3) {
+      data[idx + 3] = 0;
+    }
+  }
+}
+
 async function processVideo(videoPath: string, fps: number, threshold: number): Promise<void> {
   const videoName = path.basename(videoPath, path.extname(videoPath));
   const outputDir = path.join(path.dirname(videoPath), videoName);
+  const publicDir = path.join(PUBLIC_ASSETS_DIR, videoName);
 
   console.log(`Processing: ${videoName}`);
 
   fs.mkdirSync(outputDir, { recursive: true });
+  fs.mkdirSync(publicDir, { recursive: true });
 
   const duration = await getVideoDuration(videoPath);
   const numFrames = Math.round(duration * fps);
@@ -199,15 +220,20 @@ async function processVideo(videoPath: string, fps: number, threshold: number): 
     for (let i = 0; i < timestamps.length; i++) {
       const frameNum = String(i + 1).padStart(3, "0");
       const tmpFramePath = path.join(tmpDir, `frame-${frameNum}.png`);
-      const outputPath = path.join(outputDir, `${videoName}-frame-${frameNum}.png`);
+      const frameName = `${videoName}-frame-${frameNum}.png`;
+      const outputPath = path.join(outputDir, frameName);
 
       await extractFrameAt(videoPath, timestamps[i], tmpFramePath);
       await removeBackground(tmpFramePath, outputPath, threshold);
+
+      // Copy to public assets for PixiJS
+      fs.copyFileSync(outputPath, path.join(publicDir, frameName));
 
       console.log(`  Frame ${frameNum} (t=${timestamps[i].toFixed(2)}s)`);
     }
 
     console.log(`  Output: ${outputDir}/`);
+    console.log(`  Assets: ${publicDir}/`);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
