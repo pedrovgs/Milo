@@ -1,0 +1,24 @@
+{
+  "name": "claude-event-stream",
+  "version": "1.0.0",
+  "description": "Captures Claude Code hook events and streams them over WebSocket",
+  "main": "dist/server.js",
+  "bin": {
+    "claude-event-server": "./bin/server",
+    "claude-event-hook": "./bin/hook"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "install-hooks": "node dist/install.js install",
+    "uninstall-hooks": "node dist/install.js uninstall"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.5.13",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}
