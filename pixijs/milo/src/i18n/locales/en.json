@@ -1,0 +1,91 @@
+{
+  "greetings": [
+    "Hi! 👋",
+    "Hey there! 😄",
+    "Woof woof! 🐶",
+    "Hello, friend! 🤗",
+    "Ready to work! 💪",
+    "What's up? 🎉",
+    "Hiya! 🐾",
+    "Let's go! 🚀",
+    "Hey hey! ✨",
+    "Howdy! 🤠"
+  ],
+  "sessionStart": "Hello! 👋",
+  "sessionEnd": "Bye bye! 🐾",
+  "taskCompleted": "All done! ✅",
+  "toolMessages": {
+    "Edit": [
+      "Editing code... ✏️",
+      "Tweaking some code! 🔧",
+      "Making changes... 📝",
+      "Fixing things up! 🛠️",
+      "Code surgery! 🩺",
+      "Adjusting the code... ⚙️",
+      "Patching it up! 🩹",
+      "Refining the code... 💎",
+      "Quick edit! ✨",
+      "Modifying source... 🔨"
+    ],
+    "Write": [
+      "Writing a file... 📝",
+      "Creating something new! 🆕",
+      "Crafting a file... 🎨",
+      "Putting pen to paper! 🖊️",
+      "New file incoming! 📄",
+      "Building from scratch! 🏗️",
+      "Writing it out... ✍️",
+      "Generating code... 💡",
+      "Fresh file! 🌟",
+      "Composing a file... 🎵"
+    ],
+    "Bash": [
+      "Running a command... 💻",
+      "Executing something! ⚡",
+      "Terminal time! 🖥️",
+      "Running the thing... 🏃",
+      "Shell magic! 🪄",
+      "Crunching commands... 🔥",
+      "In the terminal! ⌨️",
+      "Processing... 🔄",
+      "Command go! 🚀",
+      "Running stuff... 🎯"
+    ],
+    "Task": [
+      "Delegating work... 🤝",
+      "Calling for backup! 📞",
+      "Teamwork time! 👥",
+      "Sending a helper! 🦸",
+      "Getting help... 🙋",
+      "Spawning an agent! 🤖",
+      "Tag team! 🏷️",
+      "Bringing in a friend! 🐕",
+      "Multi-tasking! 🎪",
+      "Assigning a task... 📋"
+    ],
+    "WebSearch": [
+      "Searching the web... 🔎",
+      "Googling it! 🌍",
+      "Looking it up... 🧐",
+      "Research time! 📚",
+      "Hunting for answers... 🕵️",
+      "Browsing around... 🔍",
+      "Fact-checking! ✅",
+      "On the hunt! 🎯",
+      "Searching... 🌐",
+      "Finding out... 💭"
+    ],
+    "WebFetch": [
+      "Browsing the web... 🌐",
+      "Fetching a page! 📥",
+      "Reading a website... 👀",
+      "Grabbing some info... 🎣",
+      "Loading a page... 📡",
+      "Checking a link... 🔗",
+      "Web surfing! 🏄",
+      "Downloading info... ⬇️",
+      "Visiting a site... 🏠",
+      "Pulling data... 📊"
+    ]
+  }
+}

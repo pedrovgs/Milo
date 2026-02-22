@@ -1,0 +1,91 @@
+{
+  "greetings": [
+    "Hola! 👋",
+    "Ey, hola! 😄",
+    "Guau guau! 🐶",
+    "Hola, amigo! 🤗",
+    "Listo para currar! 💪",
+    "Qué pasa? 🎉",
+    "Buenas! 🐾",
+    "Vamos allá! 🚀",
+    "Ey ey! ✨",
+    "Qué tal! 🤠"
+  ],
+  "sessionStart": "Hola! 👋",
+  "sessionEnd": "Hasta luego! 🐾",
+  "taskCompleted": "Listo! ✅",
+  "toolMessages": {
+    "Edit": [
+      "Editando código... ✏️",
+      "Retocando código! 🔧",
+      "Haciendo cambios... 📝",
+      "Arreglando cositas! 🛠️",
+      "Cirugía de código! 🩺",
+      "Ajustando el código... ⚙️",
+      "Parcheando! 🩹",
+      "Refinando el código... 💎",
+      "Edición rápida! ✨",
+      "Modificando fuente... 🔨"
+    ],
+    "Write": [
+      "Escribiendo un archivo... 📝",
+      "Creando algo nuevo! 🆕",
+      "Preparando un archivo... 🎨",
+      "Poniendo pluma al papel! 🖊️",
+      "Nuevo archivo en camino! 📄",
+      "Construyendo desde cero! 🏗️",
+      "Escribiendo... ✍️",
+      "Generando código... 💡",
+      "Archivo fresquito! 🌟",
+      "Componiendo un archivo... 🎵"
+    ],
+    "Bash": [
+      "Ejecutando un comando... 💻",
+      "Ejecutando algo! ⚡",
+      "Hora del terminal! 🖥️",
+      "Corriendo el invento... 🏃",
+      "Magia de shell! 🪄",
+      "Procesando comandos... 🔥",
+      "En la terminal! ⌨️",
+      "Procesando... 🔄",
+      "Comando va! 🚀",
+      "Ejecutando cosas... 🎯"
+    ],
+    "Task": [
+      "Delegando trabajo... 🤝",
+      "Pidiendo refuerzos! 📞",
+      "Trabajo en equipo! 👥",
+      "Enviando un ayudante! 🦸",
+      "Buscando ayuda... 🙋",
+      "Lanzando un agente! 🤖",
+      "Relevo de equipo! 🏷️",
+      "Trayendo a un amigo! 🐕",
+      "Multitarea! 🎪",
+      "Asignando una tarea... 📋"
+    ],
+    "WebSearch": [
+      "Buscando en la web... 🔎",
+      "Googleando! 🌍",
+      "Buscando info... 🧐",
+      "Hora de investigar! 📚",
+      "Cazando respuestas... 🕵️",
+      "Navegando por ahí... 🔍",
+      "Verificando datos! ✅",
+      "A la caza! 🎯",
+      "Buscando... 🌐",
+      "Averiguando... 💭"
+    ],
+    "WebFetch": [
+      "Navegando por la web... 🌐",
+      "Descargando una página! 📥",
+      "Leyendo un sitio web... 👀",
+      "Recopilando info... 🎣",
+      "Cargando una página... 📡",
+      "Revisando un enlace... 🔗",
+      "Surfeando la web! 🏄",
+      "Descargando datos... ⬇️",
+      "Visitando un sitio... 🏠",
+      "Obteniendo datos... 📊"
+    ]
+  }
+}

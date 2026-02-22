@@ -1,0 +1,91 @@
+{
+  "greetings": [
+    "Salut ! 👋",
+    "Coucou ! 😄",
+    "Ouaf ouaf ! 🐶",
+    "Bonjour, ami ! 🤗",
+    "Prêt à bosser ! 💪",
+    "Quoi de neuf ? 🎉",
+    "Héhé ! 🐾",
+    "C'est parti ! 🚀",
+    "Hey hey ! ✨",
+    "Salut salut ! 🤠"
+  ],
+  "sessionStart": "Bonjour ! 👋",
+  "sessionEnd": "À plus ! 🐾",
+  "taskCompleted": "C'est fait ! ✅",
+  "toolMessages": {
+    "Edit": [
+      "Modification du code... ✏️",
+      "Petite retouche ! 🔧",
+      "Je fais des changements... 📝",
+      "Je répare des trucs ! 🛠️",
+      "Chirurgie du code ! 🩺",
+      "Ajustement du code... ⚙️",
+      "Patch en cours ! 🩹",
+      "Peaufinage du code... 💎",
+      "Édition rapide ! ✨",
+      "Modification du source... 🔨"
+    ],
+    "Write": [
+      "Écriture d'un fichier... 📝",
+      "Création de quelque chose ! 🆕",
+      "Préparation d'un fichier... 🎨",
+      "La plume à la main ! 🖊️",
+      "Nouveau fichier en vue ! 📄",
+      "Construction de zéro ! 🏗️",
+      "J'écris... ✍️",
+      "Génération de code... 💡",
+      "Fichier tout neuf ! 🌟",
+      "Composition d'un fichier... 🎵"
+    ],
+    "Bash": [
+      "Exécution d'une commande... 💻",
+      "J'exécute un truc ! ⚡",
+      "C'est l'heure du terminal ! 🖥️",
+      "Ça tourne... 🏃",
+      "Magie du shell ! 🪄",
+      "Moulinette de commandes... 🔥",
+      "Dans le terminal ! ⌨️",
+      "Traitement en cours... 🔄",
+      "Commande lancée ! 🚀",
+      "Ça exécute... 🎯"
+    ],
+    "Task": [
+      "Délégation du travail... 🤝",
+      "Appel de renforts ! 📞",
+      "Travail d'équipe ! 👥",
+      "Envoi d'un assistant ! 🦸",
+      "Recherche d'aide... 🙋",
+      "Lancement d'un agent ! 🤖",
+      "Tag team ! 🏷️",
+      "J'appelle un copain ! 🐕",
+      "Multitâche ! 🎪",
+      "Attribution d'une tâche... 📋"
+    ],
+    "WebSearch": [
+      "Recherche sur le web... 🔎",
+      "Je google ça ! 🌍",
+      "Je cherche... 🧐",
+      "C'est l'heure de la recherche ! 📚",
+      "Chasse aux réponses... 🕵️",
+      "Navigation en cours... 🔍",
+      "Vérification des faits ! ✅",
+      "En pleine chasse ! 🎯",
+      "Recherche... 🌐",
+      "Je me renseigne... 💭"
+    ],
+    "WebFetch": [
+      "Navigation sur le web... 🌐",
+      "Récupération d'une page ! 📥",
+      "Lecture d'un site web... 👀",
+      "Collecte d'infos... 🎣",
+      "Chargement d'une page... 📡",
+      "Vérification d'un lien... 🔗",
+      "Surf sur le web ! 🏄",
+      "Téléchargement d'infos... ⬇️",
+      "Visite d'un site... 🏠",
+      "Récupération de données... 📊"
+    ]
+  }
+}

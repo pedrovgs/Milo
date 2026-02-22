@@ -1,3 +1,6 @@
+import { createNoRepeatPicker } from "./random.ts";
+import { getSessionName } from "./session-names.ts";
+
 export interface ClaudeEvent {
   event: string;
   timestamp: number;
@@ -22,8 +25,9 @@ export type MiloMessageKind =
 export interface MiloMessage {
   kind: MiloMessageKind;
   text: string | null;
+  displayText: string;
+  sessionName: string;
   timestamp: number;
-  raw: ClaudeEvent;
 }
 
 const TOOL_MESSAGES: Record<string, string[]> = {
@@ -101,25 +105,27 @@ const TOOL_MESSAGES: Record<string, string[]> = {
   ],
 };
 
-import { createNoRepeatPicker } from "./random.ts";
-
 const toolMessagePickers = new Map<string[], () => string>();
-function pickRandom(arr: string[]): string {
-  let picker = toolMessagePickers.get(arr);
+function pickToolMessage(messages: string[]): string {
+  let picker = toolMessagePickers.get(messages);
   if (!picker) {
-    picker = createNoRepeatPicker(arr);
-    toolMessagePickers.set(arr, picker);
+    picker = createNoRepeatPicker(messages);
+    toolMessagePickers.set(messages, picker);
   }
   return picker();
 }
 
-/** Extract a short filename from a full path. */
 function shortPath(filePath: string): string {
   const parts = filePath.split("/");
-  return parts.length > 1 ? parts.slice(-2).join("/") : parts[parts.length - 1];
+  return parts.length > 1
+    ? parts.slice(-2).join("/")
+    : parts[parts.length - 1];
 }
 
-/** Extract context from tool_input to enrich the random message. */
+function truncateText(text: string, maxLength: number): string {
+  return text.length > maxLength ? text.slice(0, maxLength - 3) + "..." : text;
+}
+
 function extractToolContext(
   toolName: string,
   data: Record<string, unknown>,
@@ -137,7 +143,7 @@ function extractToolContext(
       const cmd = input.command as string | undefined;
       if (!cmd) return null;
       const first = cmd.split("&&")[0].split("|")[0].trim();
-      return first.length > 40 ? first.slice(0, 34) + "..." : first;
+      return truncateText(first, 40);
     }
     case "Task": {
       const desc = input.description as string | undefined;
@@ -145,11 +151,7 @@ function extractToolContext(
     }
     case "WebSearch": {
       const query = input.query as string | undefined;
-      return query
-        ? query.length > 40
-          ? query.slice(0, 34) + "..."
-          : query
-        : null;
+      return query ? truncateText(query, 40) : null;
     }
     case "WebFetch": {
       const url = input.url as string | undefined;
@@ -169,56 +171,84 @@ function isHistoryMessage(msg: ServerMessage): msg is HistoryMessage {
   return "type" in msg && msg.type === "history";
 }
 
+const DISPLAY_TEXT_BY_KIND: Partial<Record<MiloMessageKind, string>> = {
+  task_started: "Hello! 👋",
+  task_completed: "All done! ✅",
+  user_canceled: "Bye bye! 🐾",
+};
+
+function buildDisplayText(
+  kind: MiloMessageKind,
+  text: string | null,
+  sessionName: string,
+): string {
+  const prefix = `[${sessionName}]\n`;
+  const body = text ?? DISPLAY_TEXT_BY_KIND[kind] ?? "";
+  return `${prefix}${body}`;
+}
+
 export function classifyEvent(event: ClaudeEvent): MiloMessage | null {
+  const sessionName = getSessionName(event.session_id);
+
   switch (event.event) {
     case "UserPromptSubmit":
-      return null;
-    case "SessionStart":
-      return {
-        kind: "task_started",
-        text: null,
-        timestamp: event.timestamp,
-        raw: event,
-      };
     case "Notification":
       return null;
-    case "PreToolUse": {
-      const toolName = event.data.tool_name as string | undefined;
-      const messages = toolName ? TOOL_MESSAGES[toolName] : null;
-      if (!messages) return null;
-      const base = pickRandom(messages);
-      const context = toolName
-        ? extractToolContext(toolName, event.data)
-        : null;
-      const friendlyText = context ? `${base}\n${context}` : base;
-      return {
-        kind: "tool_activity",
-        text: friendlyText,
-        timestamp: event.timestamp,
-        raw: event,
-      };
-    }
+    case "SessionStart":
+      return buildMessage("task_started", null, sessionName, event.timestamp);
+    case "PreToolUse":
+      return classifyToolUse(event, sessionName);
     case "TaskCompleted":
     case "Stop":
-      return {
-        kind: "task_completed",
-        text:
-          (event.data.assistant_message as string) ??
-          (event.data.message as string) ??
-          null,
-        timestamp: event.timestamp,
-        raw: event,
-      };
+      return buildMessage(
+        "task_completed",
+        extractAssistantText(event.data),
+        sessionName,
+        event.timestamp,
+      );
     case "SessionEnd":
-      return {
-        kind: "user_canceled",
-        text: null,
-        timestamp: event.timestamp,
-        raw: event,
-      };
+      return buildMessage("user_canceled", null, sessionName, event.timestamp);
     default:
       return null;
   }
+}
+
+function classifyToolUse(
+  event: ClaudeEvent,
+  sessionName: string,
+): MiloMessage | null {
+  const toolName = event.data.tool_name as string | undefined;
+  const messages = toolName ? TOOL_MESSAGES[toolName] : null;
+  if (!messages) return null;
+
+  const base = pickToolMessage(messages);
+  const context = toolName ? extractToolContext(toolName, event.data) : null;
+  const text = context ? `${base}\n${context}` : base;
+
+  return buildMessage("tool_activity", text, sessionName, event.timestamp);
+}
+
+function extractAssistantText(data: Record<string, unknown>): string | null {
+  return (
+    (data.assistant_message as string | undefined) ??
+    (data.message as string | undefined) ??
+    null
+  );
+}
+
+function buildMessage(
+  kind: MiloMessageKind,
+  text: string | null,
+  sessionName: string,
+  timestamp: number,
+): MiloMessage {
+  return {
+    kind,
+    text,
+    displayText: buildDisplayText(kind, text, sessionName),
+    sessionName,
+    timestamp,
+  };
 }
 
 function logEvent(event: ClaudeEvent): void {
@@ -229,52 +259,12 @@ function logEvent(event: ClaudeEvent): void {
   );
 }
 
-/** Events that lock the queue to a session */
-const SESSION_LOCK_KINDS: Set<MiloMessageKind> = new Set([
-  "task_started",
-  "user_prompt",
-]);
-
-/** Events that release the session lock */
-const SESSION_UNLOCK_KINDS: Set<MiloMessageKind> = new Set([
-  "task_completed",
-  "user_canceled",
-]);
-
 export class MessageQueue {
   private queue: MiloMessage[] = [];
   private listeners: Array<(msg: MiloMessage) => void> = [];
-  private activeSessionId: string | null = null;
 
   push(msg: MiloMessage): void {
-    const sessionId = msg.raw.session_id;
-
-    // A new session start always takes over — "latest session wins"
-    if (SESSION_LOCK_KINDS.has(msg.kind)) {
-      if (this.activeSessionId && sessionId !== this.activeSessionId) {
-        console.log(
-          `[milo] New session ${sessionId} takes over (was ${this.activeSessionId}, clearing ${this.queue.length} queued)`,
-        );
-        this.queue.length = 0;
-      }
-      this.activeSessionId = sessionId;
-      console.log(`[milo] Locked to session ${sessionId}`);
-    }
-
-    // Drop events from other sessions while locked
-    if (this.activeSessionId && sessionId !== this.activeSessionId) {
-      return;
-    }
-
-    // Unlock on terminal events
-    if (SESSION_UNLOCK_KINDS.has(msg.kind)) {
-      console.log(
-        `[milo] Session ${sessionId} completed, will unlock after drain`,
-      );
-    }
-
     this.queue.push(msg);
-    console.log(`[milo] Queue size: ${this.queue.length} (+1)`);
     for (const listener of this.listeners) {
       listener(msg);
     }
@@ -289,17 +279,7 @@ export class MessageQueue {
   }
 
   shift(): MiloMessage | undefined {
-    const msg = this.queue.shift();
-    if (msg) {
-      console.log(`[milo] Queue size: ${this.queue.length} (-1)`);
-    }
-    if (this.queue.length === 0 && this.activeSessionId) {
-      console.log(
-        `[milo] Queue empty, unlocked from session ${this.activeSessionId}`,
-      );
-      this.activeSessionId = null;
-    }
-    return msg;
+    return this.queue.shift();
   }
 }
 

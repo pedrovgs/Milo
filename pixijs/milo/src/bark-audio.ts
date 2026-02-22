@@ -11,7 +11,7 @@ const BARK_FILES = [
 const audioElements: HTMLAudioElement[] = BARK_FILES.map((src) => {
   const audio = new Audio(src);
   audio.preload = "auto";
-  audio.volume = 0.1;
+  audio.volume = 0.2;
   return audio;
 });
 

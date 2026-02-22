@@ -1,0 +1,287 @@
+import { describe, it, expect } from "vitest";
+import { classifyEvent, MessageQueue } from "../events.ts";
+import type { ClaudeEvent, MiloMessage } from "../events.ts";
+
+function makeEvent(
+  event: string,
+  data: Record<string, unknown> = {},
+): ClaudeEvent {
+  return {
+    event,
+    timestamp: Date.now(),
+    session_id: `test-session-${event}`,
+    data,
+  };
+}
+
+describe("classifyEvent", () => {
+  it("classifies SessionStart as task_started", () => {
+    const result = classifyEvent(makeEvent("SessionStart"));
+
+    expect(result).not.toBeNull();
+    expect(result!.kind).toBe("task_started");
+    expect(result!.text).toBeNull();
+  });
+
+  it("classifies TaskCompleted as task_completed", () => {
+    const result = classifyEvent(
+      makeEvent("TaskCompleted", { assistant_message: "All done!" }),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.kind).toBe("task_completed");
+    expect(result!.text).toBe("All done!");
+  });
+
+  it("classifies Stop as task_completed", () => {
+    const result = classifyEvent(
+      makeEvent("Stop", { message: "Stopped by user" }),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.kind).toBe("task_completed");
+    expect(result!.text).toBe("Stopped by user");
+  });
+
+  it("classifies TaskCompleted with no message as task_completed with null text", () => {
+    const result = classifyEvent(makeEvent("TaskCompleted"));
+
+    expect(result).not.toBeNull();
+    expect(result!.kind).toBe("task_completed");
+    expect(result!.text).toBeNull();
+  });
+
+  it("classifies SessionEnd as user_canceled", () => {
+    const result = classifyEvent(makeEvent("SessionEnd"));
+
+    expect(result).not.toBeNull();
+    expect(result!.kind).toBe("user_canceled");
+    expect(result!.text).toBeNull();
+  });
+
+  it("classifies PreToolUse with a known tool as tool_activity", () => {
+    const knownTools = [
+      "Edit",
+      "Write",
+      "Bash",
+      "Task",
+      "WebSearch",
+      "WebFetch",
+    ];
+
+    for (const tool of knownTools) {
+      const result = classifyEvent(
+        makeEvent("PreToolUse", { tool_name: tool }),
+      );
+
+      expect(result).not.toBeNull();
+      expect(result!.kind).toBe("tool_activity");
+      expect(result!.text).toBeTruthy();
+    }
+  });
+
+  it("returns null for PreToolUse with an unknown tool", () => {
+    const result = classifyEvent(
+      makeEvent("PreToolUse", { tool_name: "UnknownTool" }),
+    );
+
+    expect(result).toBeNull();
+  });
+
+  it("returns null for PreToolUse without a tool name", () => {
+    const result = classifyEvent(makeEvent("PreToolUse"));
+
+    expect(result).toBeNull();
+  });
+
+  it("returns null for UserPromptSubmit", () => {
+    expect(classifyEvent(makeEvent("UserPromptSubmit"))).toBeNull();
+  });
+
+  it("returns null for Notification", () => {
+    expect(classifyEvent(makeEvent("Notification"))).toBeNull();
+  });
+
+  it("returns null for unknown event types", () => {
+    expect(classifyEvent(makeEvent("SomeOtherEvent"))).toBeNull();
+  });
+
+  it("includes session name, timestamp, and raw event in the result", () => {
+    const event = makeEvent("SessionStart");
+    const result = classifyEvent(event);
+
+    expect(result).not.toBeNull();
+    expect(result!.sessionName).toBeTruthy();
+    expect(result!.timestamp).toBe(event.timestamp);
+    expect(result!.raw).toBe(event);
+  });
+
+  it("enriches Edit tool activity with file path context", () => {
+    const result = classifyEvent(
+      makeEvent("PreToolUse", {
+        tool_name: "Edit",
+        tool_input: { file_path: "/home/user/project/src/main.ts" },
+      }),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.text).toContain("src/main.ts");
+  });
+
+  it("enriches Bash tool activity with command context", () => {
+    const result = classifyEvent(
+      makeEvent("PreToolUse", {
+        tool_name: "Bash",
+        tool_input: { command: "npm install" },
+      }),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.text).toContain("npm install");
+  });
+
+  it("truncates long Bash commands in context", () => {
+    const longCommand =
+      "very-long-command-name --with-many-flags --and-more-flags --keep-going";
+    const result = classifyEvent(
+      makeEvent("PreToolUse", {
+        tool_name: "Bash",
+        tool_input: { command: longCommand },
+      }),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.text!.length).toBeLessThan(longCommand.length + 50);
+    expect(result!.text).toContain("...");
+  });
+
+  it("extracts hostname from WebFetch tool context", () => {
+    const result = classifyEvent(
+      makeEvent("PreToolUse", {
+        tool_name: "WebFetch",
+        tool_input: { url: "https://docs.example.com/api/v2" },
+      }),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.text).toContain("docs.example.com");
+  });
+
+  it("extracts Bash command before pipe or &&", () => {
+    const result = classifyEvent(
+      makeEvent("PreToolUse", {
+        tool_name: "Bash",
+        tool_input: { command: "git status && git diff" },
+      }),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.text).toContain("git status");
+  });
+
+  it("prefers assistant_message over message in TaskCompleted", () => {
+    const result = classifyEvent(
+      makeEvent("TaskCompleted", {
+        assistant_message: "primary text",
+        message: "fallback text",
+      }),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.text).toBe("primary text");
+  });
+});
+
+describe("MessageQueue", () => {
+  function makeMiloMessage(kind: string = "task_started"): MiloMessage {
+    return {
+      kind: kind as MiloMessage["kind"],
+      text: null,
+      sessionName: "TestSession",
+      timestamp: Date.now(),
+      raw: makeEvent("SessionStart"),
+    };
+  }
+
+  it("starts empty", () => {
+    const queue = new MessageQueue();
+    expect(queue.length).toBe(0);
+  });
+
+  it("increments length on push", () => {
+    const queue = new MessageQueue();
+
+    queue.push(makeMiloMessage());
+    expect(queue.length).toBe(1);
+
+    queue.push(makeMiloMessage());
+    expect(queue.length).toBe(2);
+  });
+
+  it("returns items in FIFO order via shift", () => {
+    const queue = new MessageQueue();
+    const first = makeMiloMessage("task_started");
+    const second = makeMiloMessage("task_completed");
+
+    queue.push(first);
+    queue.push(second);
+
+    expect(queue.shift()).toBe(first);
+    expect(queue.shift()).toBe(second);
+  });
+
+  it("returns undefined when shifting from an empty queue", () => {
+    const queue = new MessageQueue();
+    expect(queue.shift()).toBeUndefined();
+  });
+
+  it("decrements length on shift", () => {
+    const queue = new MessageQueue();
+    queue.push(makeMiloMessage());
+    queue.push(makeMiloMessage());
+
+    queue.shift();
+    expect(queue.length).toBe(1);
+
+    queue.shift();
+    expect(queue.length).toBe(0);
+  });
+
+  it("notifies listeners when a message is pushed", () => {
+    const queue = new MessageQueue();
+    const received: MiloMessage[] = [];
+    queue.onMessage((msg) => received.push(msg));
+
+    const msg = makeMiloMessage();
+    queue.push(msg);
+
+    expect(received).toHaveLength(1);
+    expect(received[0]).toBe(msg);
+  });
+
+  it("notifies multiple listeners", () => {
+    const queue = new MessageQueue();
+    let countA = 0;
+    let countB = 0;
+    queue.onMessage(() => countA++);
+    queue.onMessage(() => countB++);
+
+    queue.push(makeMiloMessage());
+
+    expect(countA).toBe(1);
+    expect(countB).toBe(1);
+  });
+
+  it("does not notify listeners on shift", () => {
+    const queue = new MessageQueue();
+    let notified = false;
+    queue.push(makeMiloMessage());
+
+    queue.onMessage(() => {
+      notified = true;
+    });
+    queue.shift();
+
+    expect(notified).toBe(false);
+  });
+});

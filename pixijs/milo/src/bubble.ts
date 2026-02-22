@@ -2,7 +2,7 @@ import { Container, Graphics, Text, TextStyle } from "pixi.js";
 import { playRandomBark } from "./bark-audio.ts";
 
 /** Strip markdown syntax to plain text for the speech bubble. */
-function stripMarkdown(text: string): string {
+export function stripMarkdown(text: string): string {
   return (
     text
       // Remove code blocks (``` ... ```)
@@ -32,7 +32,7 @@ function stripMarkdown(text: string): string {
   );
 }
 
-const BUBBLE_MAX_WIDTH = 280;
+const BUBBLE_MAX_WIDTH = 400;
 const BUBBLE_PADDING = 16;
 const BUBBLE_RADIUS = 14;
 const BUBBLE_TAIL_SIZE = 12;
@@ -78,7 +78,7 @@ export class SpeechBubble {
 
   show(text: string): void {
     const clean = stripMarkdown(text);
-    this.fullText = clean.length > 150 ? clean.slice(0, 147) + "..." : clean;
+    this.fullText = clean.length > 300 ? clean.slice(0, 297) + "..." : clean;
 
     this.label.text = this.fullText;
     const textWidth = Math.min(

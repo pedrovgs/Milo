@@ -1,0 +1,91 @@
+{
+  "greetings": [
+    "Hallo! 👋",
+    "Hey! 😄",
+    "Wuff wuff! 🐶",
+    "Hallo, Freund! 🤗",
+    "Bereit loszulegen! 💪",
+    "Was geht? 🎉",
+    "Na! 🐾",
+    "Los geht's! 🚀",
+    "Hey hey! ✨",
+    "Hallöchen! 🤠"
+  ],
+  "sessionStart": "Hallo! 👋",
+  "sessionEnd": "Tschüssi! 🐾",
+  "taskCompleted": "Fertig! ✅",
+  "toolMessages": {
+    "Edit": [
+      "Code bearbeiten... ✏️",
+      "Bisschen Code anpassen! 🔧",
+      "Änderungen machen... 📝",
+      "Sachen reparieren! 🛠️",
+      "Code-OP! 🩺",
+      "Code justieren... ⚙️",
+      "Wird gepatcht! 🩹",
+      "Code verfeinern... 💎",
+      "Schnelle Bearbeitung! ✨",
+      "Quellcode ändern... 🔨"
+    ],
+    "Write": [
+      "Datei schreiben... 📝",
+      "Was Neues erstellen! 🆕",
+      "Datei basteln... 🎨",
+      "Stift aufs Papier! 🖊️",
+      "Neue Datei kommt! 📄",
+      "Von Grund auf bauen! 🏗️",
+      "Wird geschrieben... ✍️",
+      "Code generieren... 💡",
+      "Frische Datei! 🌟",
+      "Datei komponieren... 🎵"
+    ],
+    "Bash": [
+      "Befehl ausführen... 💻",
+      "Etwas ausführen! ⚡",
+      "Terminal-Zeit! 🖥️",
+      "Läuft... 🏃",
+      "Shell-Magie! 🪄",
+      "Befehle verarbeiten... 🔥",
+      "Im Terminal! ⌨️",
+      "Verarbeitung... 🔄",
+      "Befehl ab! 🚀",
+      "Sachen laufen lassen... 🎯"
+    ],
+    "Task": [
+      "Arbeit delegieren... 🤝",
+      "Verstärkung rufen! 📞",
+      "Teamarbeit! 👥",
+      "Helfer losschicken! 🦸",
+      "Hilfe holen... 🙋",
+      "Agent starten! 🤖",
+      "Teamwechsel! 🏷️",
+      "Einen Freund mitbringen! 🐕",
+      "Multitasking! 🎪",
+      "Aufgabe zuweisen... 📋"
+    ],
+    "WebSearch": [
+      "Web durchsuchen... 🔎",
+      "Wird gegoogelt! 🌍",
+      "Nachschauen... 🧐",
+      "Recherchezeit! 📚",
+      "Antworten jagen... 🕵️",
+      "Herumstöbern... 🔍",
+      "Faktencheck! ✅",
+      "Auf der Jagd! 🎯",
+      "Suche läuft... 🌐",
+      "Herausfinden... 💭"
+    ],
+    "WebFetch": [
+      "Im Web surfen... 🌐",
+      "Seite abrufen! 📥",
+      "Website lesen... 👀",
+      "Infos sammeln... 🎣",
+      "Seite laden... 📡",
+      "Link überprüfen... 🔗",
+      "Web-Surfen! 🏄",
+      "Infos herunterladen... ⬇️",
+      "Seite besuchen... 🏠",
+      "Daten abrufen... 📊"
+    ]
+  }
+}

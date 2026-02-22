@@ -17,8 +17,6 @@ pub fn run() {
             let _ = window.move_window(Position::BottomRight);
             window.show().unwrap();
             window.set_ignore_cursor_events(true).unwrap();
-            #[cfg(debug_assertions)]
-            window.open_devtools();
             Ok(())
         })
         .run(tauri::generate_context!())

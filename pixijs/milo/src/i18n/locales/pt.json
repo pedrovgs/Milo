@@ -1,0 +1,91 @@
+{
+  "greetings": [
+    "Oi! 👋",
+    "E aí! 😄",
+    "Au au! 🐶",
+    "Olá, amigo! 🤗",
+    "Pronto pra trabalhar! 💪",
+    "Tudo bem? 🎉",
+    "Oie! 🐾",
+    "Vamos lá! 🚀",
+    "Ei ei! ✨",
+    "Fala! 🤠"
+  ],
+  "sessionStart": "Olá! 👋",
+  "sessionEnd": "Até mais! 🐾",
+  "taskCompleted": "Tudo pronto! ✅",
+  "toolMessages": {
+    "Edit": [
+      "Editando código... ✏️",
+      "Ajustando o código! 🔧",
+      "Fazendo alterações... 📝",
+      "Arrumando as coisas! 🛠️",
+      "Cirurgia no código! 🩺",
+      "Ajustando o código... ⚙️",
+      "Aplicando patch! 🩹",
+      "Refinando o código... 💎",
+      "Edição rápida! ✨",
+      "Modificando o fonte... 🔨"
+    ],
+    "Write": [
+      "Escrevendo um arquivo... 📝",
+      "Criando algo novo! 🆕",
+      "Preparando um arquivo... 🎨",
+      "Pondo a caneta no papel! 🖊️",
+      "Novo arquivo chegando! 📄",
+      "Construindo do zero! 🏗️",
+      "Escrevendo... ✍️",
+      "Gerando código... 💡",
+      "Arquivo fresquinho! 🌟",
+      "Compondo um arquivo... 🎵"
+    ],
+    "Bash": [
+      "Rodando um comando... 💻",
+      "Executando algo! ⚡",
+      "Hora do terminal! 🖥️",
+      "Rodando o troço... 🏃",
+      "Magia do shell! 🪄",
+      "Processando comandos... 🔥",
+      "No terminal! ⌨️",
+      "Processando... 🔄",
+      "Comando vai! 🚀",
+      "Rodando umas coisas... 🎯"
+    ],
+    "Task": [
+      "Delegando trabalho... 🤝",
+      "Chamando reforços! 📞",
+      "Trabalho em equipe! 👥",
+      "Enviando um ajudante! 🦸",
+      "Pedindo ajuda... 🙋",
+      "Lançando um agente! 🤖",
+      "Troca de turno! 🏷️",
+      "Trazendo um amigo! 🐕",
+      "Multitarefa! 🎪",
+      "Atribuindo uma tarefa... 📋"
+    ],
+    "WebSearch": [
+      "Buscando na web... 🔎",
+      "Googleando! 🌍",
+      "Procurando... 🧐",
+      "Hora da pesquisa! 📚",
+      "Caçando respostas... 🕵️",
+      "Navegando por aí... 🔍",
+      "Checando os fatos! ✅",
+      "Na caçada! 🎯",
+      "Buscando... 🌐",
+      "Descobrindo... 💭"
+    ],
+    "WebFetch": [
+      "Navegando na web... 🌐",
+      "Baixando uma página! 📥",
+      "Lendo um site... 👀",
+      "Pegando umas infos... 🎣",
+      "Carregando uma página... 📡",
+      "Verificando um link... 🔗",
+      "Surfando na web! 🏄",
+      "Baixando infos... ⬇️",
+      "Visitando um site... 🏠",
+      "Puxando dados... 📊"
+    ]
+  }
+}

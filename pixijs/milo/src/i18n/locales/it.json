@@ -1,0 +1,91 @@
+{
+  "greetings": [
+    "Ciao! 👋",
+    "Ehi, ciao! 😄",
+    "Bau bau! 🐶",
+    "Ciao, amico! 🤗",
+    "Pronto a lavorare! 💪",
+    "Come va? 🎉",
+    "Ehilà! 🐾",
+    "Andiamo! 🚀",
+    "Ehi ehi! ✨",
+    "Salve! 🤠"
+  ],
+  "sessionStart": "Ciao! 👋",
+  "sessionEnd": "A presto! 🐾",
+  "taskCompleted": "Fatto! ✅",
+  "toolMessages": {
+    "Edit": [
+      "Modifico il codice... ✏️",
+      "Ritocchino al codice! 🔧",
+      "Faccio modifiche... 📝",
+      "Sistemo le cose! 🛠️",
+      "Chirurgia del codice! 🩺",
+      "Aggiusto il codice... ⚙️",
+      "Metto una toppa! 🩹",
+      "Raffino il codice... 💎",
+      "Modifica veloce! ✨",
+      "Modifico il sorgente... 🔨"
+    ],
+    "Write": [
+      "Scrivo un file... 📝",
+      "Creo qualcosa di nuovo! 🆕",
+      "Preparo un file... 🎨",
+      "Penna alla mano! 🖊️",
+      "Nuovo file in arrivo! 📄",
+      "Costruisco da zero! 🏗️",
+      "Scrivo tutto... ✍️",
+      "Genero codice... 💡",
+      "File freschissimo! 🌟",
+      "Compongo un file... 🎵"
+    ],
+    "Bash": [
+      "Eseguo un comando... 💻",
+      "Esecuzione in corso! ⚡",
+      "È ora del terminale! 🖥️",
+      "In esecuzione... 🏃",
+      "Magia della shell! 🪄",
+      "Elaboro comandi... 🔥",
+      "Nel terminale! ⌨️",
+      "Elaborazione... 🔄",
+      "Comando via! 🚀",
+      "Eseguo roba... 🎯"
+    ],
+    "Task": [
+      "Delego il lavoro... 🤝",
+      "Chiamo rinforzi! 📞",
+      "Lavoro di squadra! 👥",
+      "Invio un aiutante! 🦸",
+      "Chiedo aiuto... 🙋",
+      "Lancio un agente! 🤖",
+      "Cambio turno! 🏷️",
+      "Porto un amico! 🐕",
+      "Multitasking! 🎪",
+      "Assegno un compito... 📋"
+    ],
+    "WebSearch": [
+      "Cerco sul web... 🔎",
+      "Lo cerco su Google! 🌍",
+      "Vado a vedere... 🧐",
+      "Tempo di ricerca! 📚",
+      "A caccia di risposte... 🕵️",
+      "Navigo un po'... 🔍",
+      "Verifico i fatti! ✅",
+      "A caccia! 🎯",
+      "Cerco... 🌐",
+      "Scopro... 💭"
+    ],
+    "WebFetch": [
+      "Navigo sul web... 🌐",
+      "Scarico una pagina! 📥",
+      "Leggo un sito web... 👀",
+      "Raccolgo info... 🎣",
+      "Carico una pagina... 📡",
+      "Controllo un link... 🔗",
+      "Surf sul web! 🏄",
+      "Scarico info... ⬇️",
+      "Visito un sito... 🏠",
+      "Recupero dati... 📊"
+    ]
+  }
+}
