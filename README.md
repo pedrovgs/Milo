@@ -10,6 +10,68 @@ Milo is a desktop pet companion for [Claude Code](https://docs.anthropic.com/en/
   <img src="screenshots/demo.gif" alt="Milo in action" />
 </p>
 
+## 📦 Installation
+
+### Quick install (one command)
+
+```bash
+git clone https://github.com/pedrogomez/milo.git
+cd milo && ./scripts/install.sh
+```
+
+The install script will:
+1. Verify prerequisites (Node.js >= 20, Rust, npm)
+2. Build the Claude event server and install hooks into `~/.claude/settings.json`
+3. Register the event server as a **macOS Launch Agent** (starts automatically at login)
+4. Build the Milo desktop app and copy `Milo.app` to `/Applications` (macOS)
+
+### Manual install
+
+**1. Clone the repository**
+
+```bash
+git clone https://github.com/pedrogomez/milo.git
+cd milo
+```
+
+**2. Build the Claude event server**
+
+```bash
+cd claude
+npm install
+npm run build
+npm run install-hooks     # registers hooks in ~/.claude/settings.json
+npm run install-service   # registers a Launch Agent (auto-starts at login)
+```
+
+**3. Build and run the Milo desktop app**
+
+```bash
+cd pixijs/milo
+npm install
+npm run tauri:build
+open src-tauri/target/release/bundle/macos/Milo.app
+```
+
+### After installation
+
+The event server starts automatically at login — no terminal needed. Just open Milo:
+
+```bash
+open /Applications/Milo.app
+```
+
+To manage the event server service:
+
+```bash
+cd claude
+npm run service-status      # check if the service is running
+npm run uninstall-service   # stop and remove the Launch Agent
+npm run install-service     # re-install if needed
+```
+
+Server logs are written to `~/Library/Logs/Milo/`.
+
 ## 🏗️ Architecture Overview
 
 ```
@@ -186,6 +248,9 @@ The desktop overlay is configured as:
 | `npm start` | Start the event stream server |
 | `npm run install-hooks` | Register hooks in Claude Code settings |
 | `npm run uninstall-hooks` | Remove hooks from Claude Code settings |
+| `npm run install-service` | Register Launch Agent (auto-start at login) |
+| `npm run uninstall-service` | Stop and remove the Launch Agent |
+| `npm run service-status` | Check if the service is running |
 
 ## 📄 License
 

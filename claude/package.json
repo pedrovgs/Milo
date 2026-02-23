@@ -11,7 +11,10 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "install-hooks": "node dist/install.js install",
-    "uninstall-hooks": "node dist/install.js uninstall"
+    "uninstall-hooks": "node dist/install.js uninstall",
+    "install-service": "node dist/service.js install",
+    "uninstall-service": "node dist/service.js uninstall",
+    "service-status": "node dist/service.js status"
   },
   "dependencies": {
     "ws": "^8.18.0"
