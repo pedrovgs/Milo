@@ -48,6 +48,23 @@ function logMessage(label: string, msg: MiloMessage, queueSize: number): void {
 
   const animations = await preloadAllAnimations();
   const character = createCharacter(app, animations);
+
+  const padding = 16;
+  const bgH = character.height + padding * 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = app.screen.width * 0.75;
+  canvas.height = bgH;
+  const ctx = canvas.getContext("2d")!;
+  const grad = ctx.createLinearGradient(0, 0, canvas.width, 0);
+  grad.addColorStop(0, "rgba(0, 0, 0, 0)");
+  grad.addColorStop(1, "rgba(0, 0, 0, 0.2)");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, canvas.width, canvas.height, 20);
+  ctx.fill();
+  const bg = new Sprite(Texture.from(canvas));
+  bg.position.set(app.screen.width * 0.25, app.screen.height - bgH);
+  app.stage.addChildAt(bg, 0);
   const bubble = createBubble(app, character);
   const messageQueue = new MessageQueue();
 

@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { createNoRepeatPicker } from "./random.ts";
 
 const BARK_FILES = [
@@ -17,7 +18,14 @@ const audioElements: HTMLAudioElement[] = BARK_FILES.map((src) => {
 
 const pickBark = createNoRepeatPicker(audioElements);
 
+let isMuted = false;
+
+listen<boolean>("mute-toggled", (e) => {
+  isMuted = e.payload;
+});
+
 export function playRandomBark(): void {
+  if (isMuted) return;
   const audio = pickBark();
   audio.currentTime = 0;
   audio.play().catch(() => {});
