@@ -67,11 +67,8 @@ let sizeFactor = 1.0;
       app.screen.height,
     );
 
-    bg.scale.set(sizeFactor);
-    bg.position.set(
-      app.screen.width * 0.25,
-      app.screen.height - bg.texture.height * sizeFactor,
-    );
+    bg.scale.set(1);
+    bg.position.set(0, 0);
 
     bubble.setBaseScale(sizeFactor);
     bubble.container.position.set(
@@ -142,18 +139,34 @@ function createBackground(app: Application, character: Sprite): Sprite {
   const padding = 16;
   const bgH = character.height + padding * 2;
   const canvas = document.createElement("canvas");
-  canvas.width = app.screen.width * 0.75;
-  canvas.height = bgH;
+  canvas.width = app.screen.width;
+  canvas.height = app.screen.height;
   const ctx = canvas.getContext("2d")!;
-  const grad = ctx.createLinearGradient(0, 0, canvas.width, 0);
-  grad.addColorStop(0, "rgba(0, 0, 0, 0)");
-  grad.addColorStop(1, "rgba(0, 0, 0, 0.2)");
+  const radius = Math.hypot(canvas.width, canvas.height);
+  const grad = ctx.createRadialGradient(
+    canvas.width, canvas.height, 0,
+    canvas.width, canvas.height, radius,
+  );
+  grad.addColorStop(0, "rgba(0, 0, 0, 0.35)");
+  grad.addColorStop(1, "rgba(0, 0, 0, 0)");
   ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.roundRect(0, 0, canvas.width, canvas.height, 20);
-  ctx.fill();
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.globalCompositeOperation = "destination-in";
+  const leftMask = ctx.createLinearGradient(0, 0, canvas.width, 0);
+  leftMask.addColorStop(0, "rgba(0, 0, 0, 0)");
+  leftMask.addColorStop(1, "rgba(0, 0, 0, 1)");
+  ctx.fillStyle = leftMask;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const topMask = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  topMask.addColorStop(0, "rgba(0, 0, 0, 0)");
+  topMask.addColorStop(1, "rgba(0, 0, 0, 1)");
+  ctx.fillStyle = topMask;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.globalCompositeOperation = "source-over";
   const bg = new Sprite(Texture.from(canvas));
-  bg.position.set(app.screen.width * 0.25, app.screen.height - bgH);
+  bg.position.set(0, 0);
   app.stage.addChildAt(bg, 0);
   return bg;
 }
