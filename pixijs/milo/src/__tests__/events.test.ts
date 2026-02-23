@@ -106,14 +106,21 @@ describe("classifyEvent", () => {
     expect(classifyEvent(makeEvent("SomeOtherEvent"))).toBeNull();
   });
 
-  it("includes session name, timestamp, and raw event in the result", () => {
+  it("includes session name and timestamp in the result", () => {
     const event = makeEvent("SessionStart");
     const result = classifyEvent(event);
 
     expect(result).not.toBeNull();
     expect(result!.sessionName).toBeTruthy();
     expect(result!.timestamp).toBe(event.timestamp);
-    expect(result!.raw).toBe(event);
+  });
+
+  it("includes displayText with session name prefix", () => {
+    const event = makeEvent("SessionStart");
+    const result = classifyEvent(event);
+
+    expect(result).not.toBeNull();
+    expect(result!.displayText).toContain(result!.sessionName);
   });
 
   it("enriches Edit tool activity with file path context", () => {
@@ -197,9 +204,9 @@ describe("MessageQueue", () => {
     return {
       kind: kind as MiloMessage["kind"],
       text: null,
+      displayText: "[TestSession]\nHello! 👋",
       sessionName: "TestSession",
       timestamp: Date.now(),
-      raw: makeEvent("SessionStart"),
     };
   }
 

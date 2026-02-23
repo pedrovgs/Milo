@@ -1,5 +1,6 @@
 import { createNoRepeatPicker } from "./random.ts";
 import { getSessionName } from "./session-names.ts";
+import { locale } from "./i18n/index.ts";
 
 export interface ClaudeEvent {
   event: string;
@@ -30,80 +31,9 @@ export interface MiloMessage {
   timestamp: number;
 }
 
-const TOOL_MESSAGES: Record<string, string[]> = {
-  Edit: [
-    "Editing code... ✏️",
-    "Tweaking some code! 🔧",
-    "Making changes... 📝",
-    "Fixing things up! 🛠️",
-    "Code surgery! 🩺",
-    "Adjusting the code... ⚙️",
-    "Patching it up! 🩹",
-    "Refining the code... 💎",
-    "Quick edit! ✨",
-    "Modifying source... 🔨",
-  ],
-  Write: [
-    "Writing a file... 📝",
-    "Creating something new! 🆕",
-    "Crafting a file... 🎨",
-    "Putting pen to paper! 🖊️",
-    "New file incoming! 📄",
-    "Building from scratch! 🏗️",
-    "Writing it out... ✍️",
-    "Generating code... 💡",
-    "Fresh file! 🌟",
-    "Composing a file... 🎵",
-  ],
-  Bash: [
-    "Running a command... 💻",
-    "Executing something! ⚡",
-    "Terminal time! 🖥️",
-    "Running the thing... 🏃",
-    "Shell magic! 🪄",
-    "Crunching commands... 🔥",
-    "In the terminal! ⌨️",
-    "Processing... 🔄",
-    "Command go! 🚀",
-    "Running stuff... 🎯",
-  ],
-  Task: [
-    "Delegating work... 🤝",
-    "Calling for backup! 📞",
-    "Teamwork time! 👥",
-    "Sending a helper! 🦸",
-    "Getting help... 🙋",
-    "Spawning an agent! 🤖",
-    "Tag team! 🏷️",
-    "Bringing in a friend! 🐕",
-    "Multi-tasking! 🎪",
-    "Assigning a task... 📋",
-  ],
-  WebSearch: [
-    "Searching the web... 🔎",
-    "Googling it! 🌍",
-    "Looking it up... 🧐",
-    "Research time! 📚",
-    "Hunting for answers... 🕵️",
-    "Browsing around... 🔍",
-    "Fact-checking! ✅",
-    "On the hunt! 🎯",
-    "Searching... 🌐",
-    "Finding out... 💭",
-  ],
-  WebFetch: [
-    "Browsing the web... 🌐",
-    "Fetching a page! 📥",
-    "Reading a website... 👀",
-    "Grabbing some info... 🎣",
-    "Loading a page... 📡",
-    "Checking a link... 🔗",
-    "Web surfing! 🏄",
-    "Downloading info... ⬇️",
-    "Visiting a site... 🏠",
-    "Pulling data... 📊",
-  ],
-};
+function toolMessages(): Record<string, string[]> {
+  return locale().toolMessages;
+}
 
 const toolMessagePickers = new Map<string[], () => string>();
 function pickToolMessage(messages: string[]): string {
@@ -117,9 +47,7 @@ function pickToolMessage(messages: string[]): string {
 
 function shortPath(filePath: string): string {
   const parts = filePath.split("/");
-  return parts.length > 1
-    ? parts.slice(-2).join("/")
-    : parts[parts.length - 1];
+  return parts.length > 1 ? parts.slice(-2).join("/") : parts[parts.length - 1];
 }
 
 function truncateText(text: string, maxLength: number): string {
@@ -171,11 +99,14 @@ function isHistoryMessage(msg: ServerMessage): msg is HistoryMessage {
   return "type" in msg && msg.type === "history";
 }
 
-const DISPLAY_TEXT_BY_KIND: Partial<Record<MiloMessageKind, string>> = {
-  task_started: "Hello! 👋",
-  task_completed: "All done! ✅",
-  user_canceled: "Bye bye! 🐾",
-};
+function displayTextByKind(): Partial<Record<MiloMessageKind, string>> {
+  const strings = locale();
+  return {
+    task_started: strings.sessionStart,
+    task_completed: strings.taskCompleted,
+    user_canceled: strings.sessionEnd,
+  };
+}
 
 function buildDisplayText(
   kind: MiloMessageKind,
@@ -183,7 +114,7 @@ function buildDisplayText(
   sessionName: string,
 ): string {
   const prefix = `[${sessionName}]\n`;
-  const body = text ?? DISPLAY_TEXT_BY_KIND[kind] ?? "";
+  const body = text ?? displayTextByKind()[kind] ?? "";
   return `${prefix}${body}`;
 }
 
@@ -218,7 +149,7 @@ function classifyToolUse(
   sessionName: string,
 ): MiloMessage | null {
   const toolName = event.data.tool_name as string | undefined;
-  const messages = toolName ? TOOL_MESSAGES[toolName] : null;
+  const messages = toolName ? toolMessages()[toolName] : null;
   if (!messages) return null;
 
   const base = pickToolMessage(messages);

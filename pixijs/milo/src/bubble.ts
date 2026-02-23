@@ -38,6 +38,10 @@ const BUBBLE_RADIUS = 14;
 const BUBBLE_TAIL_SIZE = 12;
 const BUBBLE_ANIM_DURATION_MS = 250;
 const TYPEWRITER_CHAR_MS = 30;
+const MAX_DISPLAY_CHARS = 300;
+const MIN_DISPLAY_AFTER_TYPING_MS = 2000;
+const BUBBLE_FILL = { color: 0xffffff, alpha: 0.95 };
+const BUBBLE_STROKE = { color: 0x333333, width: 2 };
 
 export class SpeechBubble {
   readonly container: Container;
@@ -77,9 +81,20 @@ export class SpeechBubble {
   }
 
   show(text: string): void {
-    const clean = stripMarkdown(text);
-    this.fullText = clean.length > 300 ? clean.slice(0, 297) + "..." : clean;
+    this.fullText = this.prepareDisplayText(text);
+    this.layoutBubble();
+    this.startShowAnimation();
+    playRandomBark();
+  }
 
+  private prepareDisplayText(text: string): string {
+    const clean = stripMarkdown(text);
+    return clean.length > MAX_DISPLAY_CHARS
+      ? clean.slice(0, MAX_DISPLAY_CHARS - 3) + "..."
+      : clean;
+  }
+
+  private layoutBubble(): void {
     this.label.text = this.fullText;
     const textWidth = Math.min(
       this.label.width,
@@ -87,37 +102,32 @@ export class SpeechBubble {
     );
     const textHeight = this.label.height;
     this.label.text = "";
+
     const w = textWidth + BUBBLE_PADDING * 2;
     const h = textHeight + BUBBLE_PADDING * 2;
-
     this.drawBubble(w, h);
+    this.container.pivot.set(w + BUBBLE_TAIL_SIZE, h / 2);
+  }
 
-    const tailY = h / 2;
-    this.container.pivot.set(w + BUBBLE_TAIL_SIZE, tailY);
-
+  private startShowAnimation(): void {
+    const now = performance.now();
     this.container.visible = true;
     this._visible = true;
-    this.animStart = performance.now();
+    this.animStart = now;
     this.animating = "in";
-    playRandomBark();
     this.typing = true;
     this.typingDoneAt = 0;
     this.waitingToHide = false;
-    this.typewriterStart = performance.now() + BUBBLE_ANIM_DURATION_MS;
+    this.typewriterStart = now + BUBBLE_ANIM_DURATION_MS;
   }
 
   hide(): void {
     if (!this._visible) return;
-    if (
-      this.typing ||
-      (this.typingDoneAt > 0 && performance.now() - this.typingDoneAt < 2000)
-    ) {
+    if (this.shouldDeferHide()) {
       this.waitingToHide = true;
       return;
     }
-    this.waitingToHide = false;
-    this.animStart = performance.now();
-    this.animating = "out";
+    this.startDismissAnimation();
   }
 
   get isVisible(): boolean {
@@ -147,13 +157,23 @@ export class SpeechBubble {
     }
   }
 
+  private shouldDeferHide(): boolean {
+    return (
+      this.typing ||
+      (this.typingDoneAt > 0 &&
+        performance.now() - this.typingDoneAt < MIN_DISPLAY_AFTER_TYPING_MS)
+    );
+  }
+
   private checkDeferredHide(): void {
-    if (!this.waitingToHide || this.typing || this.typingDoneAt <= 0) return;
-    if (performance.now() - this.typingDoneAt >= 2000) {
-      this.waitingToHide = false;
-      this.animStart = performance.now();
-      this.animating = "out";
-    }
+    if (!this.waitingToHide || this.shouldDeferHide()) return;
+    this.startDismissAnimation();
+  }
+
+  private startDismissAnimation(): void {
+    this.waitingToHide = false;
+    this.animStart = performance.now();
+    this.animating = "out";
   }
 
   private advanceAnimation(): void {
@@ -186,16 +206,16 @@ export class SpeechBubble {
     this.bg.clear();
 
     this.bg.roundRect(0, 0, w, h, BUBBLE_RADIUS);
-    this.bg.fill({ color: 0xffffff, alpha: 0.95 });
-    this.bg.stroke({ color: 0x333333, width: 2 });
+    this.bg.fill(BUBBLE_FILL);
+    this.bg.stroke(BUBBLE_STROKE);
 
     const tailY = h / 2;
     this.bg.moveTo(w, tailY - BUBBLE_TAIL_SIZE);
     this.bg.lineTo(w + BUBBLE_TAIL_SIZE, tailY);
     this.bg.lineTo(w, tailY + BUBBLE_TAIL_SIZE);
     this.bg.closePath();
-    this.bg.fill({ color: 0xffffff, alpha: 0.95 });
-    this.bg.stroke({ color: 0x333333, width: 2 });
+    this.bg.fill(BUBBLE_FILL);
+    this.bg.stroke(BUBBLE_STROKE);
 
     this.bg.rect(
       w - 2,
@@ -203,6 +223,6 @@ export class SpeechBubble {
       4,
       BUBBLE_TAIL_SIZE * 2 - 2,
     );
-    this.bg.fill({ color: 0xffffff, alpha: 0.95 });
+    this.bg.fill(BUBBLE_FILL);
   }
 }

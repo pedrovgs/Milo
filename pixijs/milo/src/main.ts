@@ -1,4 +1,4 @@
-import { Application, Sprite } from "pixi.js";
+import { Application, Sprite, Texture } from "pixi.js";
 import {
   MessageQueue,
   MiloMessage,
@@ -12,19 +12,7 @@ import {
   preloadAllAnimations,
 } from "./animations.ts";
 import { createNoRepeatPicker } from "./random.ts";
-
-const GREETINGS = [
-  "Hi! 👋",
-  "Hey there! 😄",
-  "Woof woof! 🐶",
-  "Hello, friend! 🤗",
-  "Ready to work! 💪",
-  "What's up? 🎉",
-  "Hiya! 🐾",
-  "Let's go! 🚀",
-  "Hey hey! ✨",
-  "Howdy! 🤠",
-];
+import { locale } from "./i18n/index.ts";
 
 const LOG_COLORS: Record<MiloMessageKind, string> = {
   user_prompt: "color: #81c784; font-weight: bold",
@@ -96,10 +84,10 @@ function logMessage(label: string, msg: MiloMessage, queueSize: number): void {
 
 function createCharacter(
   app: Application,
-  animations: Map<string, unknown[]>,
+  animations: Map<string, Texture[]>,
 ): Sprite {
   const firstTextures = animations.get(IDLE_ANIMATIONS[0])!;
-  const character = new Sprite(firstTextures[0] as Sprite["texture"]);
+  const character = new Sprite(firstTextures[0]);
   character.anchor.set(0.5, 1);
   character.position.set(
     app.screen.width - (character.width * 0.5) / 2,
@@ -118,7 +106,7 @@ function createBubble(app: Application, character: Sprite): SpeechBubble {
   );
   app.stage.addChild(bubble.container);
 
-  const pickGreeting = createNoRepeatPicker(GREETINGS);
+  const pickGreeting = createNoRepeatPicker(locale().greetings);
   bubble.show(pickGreeting());
 
   return bubble;

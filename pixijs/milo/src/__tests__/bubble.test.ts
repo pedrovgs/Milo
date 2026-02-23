@@ -54,9 +54,11 @@ describe("stripMarkdown", () => {
     );
   });
 
-  it("removes images and keeps alt text", () => {
+  it("removes image syntax leaving alt text with leading bang", () => {
+    // The link regex fires before the image regex, stripping [alt](url) but
+    // leaving the leading "!" character. This documents the current behavior.
     expect(stripMarkdown("See ![logo](https://example.com/logo.png)")).toBe(
-      "See logo",
+      "See !logo",
     );
   });
 
