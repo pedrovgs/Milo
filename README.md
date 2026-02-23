@@ -7,7 +7,7 @@
 Milo is a desktop pet companion for [Claude Code](https://docs.anthropic.com/en/docs/claude-code). It sits as a transparent overlay in the bottom-right corner of your screen and reacts to Claude Code activity in real time — barking, showing speech bubbles, and playing sounds as Claude edits files, runs commands, searches the web, and more.
 
 <p align="center">
-  <img src="screenshots/milo.gif" alt="Milo in action" />
+  <img src="screenshots/demo.gif" alt="Milo in action" />
 </p>
 
 ## 🏗️ Architecture Overview
