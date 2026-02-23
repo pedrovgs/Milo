@@ -258,12 +258,13 @@ The desktop overlay is configured as:
 
 * Pedro Vicente Gómez Sánchez - <pedrovicente.gomez@gmail.com>
 
-<a href="https://twitter.com/pedro_g_s">
-  <img alt="Follow me on Twitter" src="https://image.freepik.com/iconos-gratis/twitter-logo_318-40209.jpg" height="60" width="60"/>
+<a href="https://x.com/pedro_g_s">
+  <img alt="Follow me on X" src="https://img.icons8.com/?size=100&id=6Fsj3rv2DCmG&format=png&color=000000" height="60" width="60"/>
 </a>
 <a href="https://es.linkedin.com/in/pedrovgs">
-  <img alt="Add me to Linkedin" src="https://image.freepik.com/iconos-gratis/boton-del-logotipo-linkedin_318-84979.png" height="60" width="60"/>
+  <img alt="Add me to Linkedin" src="https://img.icons8.com/?size=100&id=447&format=png&color=000000" height="60" width="60"/>
 </a>
+
 
 * Does your use Milo? Just tell me if this is the case!
 
