@@ -1,10 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
-
-vi.mock("../bark-audio.ts", () => ({
-  playRandomBark: vi.fn(),
-}));
-
-const { stripMarkdown } = await import("../bubble.ts");
+import { describe, it, expect } from "vitest";
+import { stripMarkdown } from "../domain/text.ts";
 
 describe("stripMarkdown", () => {
   it("returns plain text unchanged", () => {

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { classifyEvent, MessageQueue } from "../events.ts";
-import type { ClaudeEvent, MiloMessage } from "../events.ts";
+import { classifyEvent } from "../domain/event-classifier.ts";
+import { MessageQueue } from "../domain/message-queue.ts";
+import type { ClaudeEvent, MiloMessage } from "../domain/types.ts";
 
 function makeEvent(
   event: string,
@@ -204,7 +205,7 @@ describe("MessageQueue", () => {
     return {
       kind: kind as MiloMessage["kind"],
       text: null,
-      displayText: "[TestSession]\nHello! 👋",
+      displayText: "[TestSession]\nHello!",
       sessionName: "TestSession",
       timestamp: Date.now(),
     };

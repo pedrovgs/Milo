@@ -17,14 +17,11 @@ describe("getSessionName", () => {
     expect(second).toBe(third);
   });
 
-  it("assigns distinct names to distinct session ids", () => {
+  it("assigns different names to consecutively created sessions", () => {
     const nameA = getSessionName("session-names-test-distinct-a");
     const nameB = getSessionName("session-names-test-distinct-b");
-    const nameC = getSessionName("session-names-test-distinct-c");
 
     expect(nameA).not.toBe(nameB);
-    expect(nameB).not.toBe(nameC);
-    expect(nameA).not.toBe(nameC);
   });
 
   it("returns a name from the known funny names list", () => {

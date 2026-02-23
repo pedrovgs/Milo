@@ -1,36 +1,8 @@
 import { Container, Graphics, Text, TextStyle } from "pixi.js";
-import { playRandomBark } from "./bark-audio.ts";
+import { playRandomBark } from "./infrastructure/bark-audio.ts";
+import { stripMarkdown } from "./domain/text.ts";
 
-/** Strip markdown syntax to plain text for the speech bubble. */
-export function stripMarkdown(text: string): string {
-  return (
-    text
-      // Remove code blocks (``` ... ```)
-      .replace(/```[\s\S]*?```/g, "")
-      // Remove inline code (`...`)
-      .replace(/`([^`]+)`/g, "$1")
-      // Remove bold/italic (*** / ** / * / ___ / __ / _)
-      .replace(/\*{1,3}([^*]+)\*{1,3}/g, "$1")
-      .replace(/_{1,3}([^_]+)_{1,3}/g, "$1")
-      // Remove headings (# ... )
-      .replace(/^#{1,6}\s+/gm, "")
-      // Remove links [text](url) → text
-      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-      // Remove images ![alt](url)
-      .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
-      // Remove bullet/list markers
-      .replace(/^[\s]*[-*+]\s+/gm, "")
-      .replace(/^[\s]*\d+\.\s+/gm, "")
-      // Remove horizontal rules
-      .replace(/^[-*_]{3,}\s*$/gm, "")
-      // Remove blockquotes
-      .replace(/^>\s*/gm, "")
-      // Collapse multiple newlines
-      .replace(/\n{2,}/g, " ")
-      .replace(/\n/g, " ")
-      .trim()
-  );
-}
+export { stripMarkdown } from "./domain/text.ts";
 
 const BUBBLE_MAX_WIDTH = 400;
 const BUBBLE_PADDING = 16;
@@ -39,7 +11,7 @@ const BUBBLE_TAIL_SIZE = 12;
 const BUBBLE_ANIM_DURATION_MS = 250;
 const TYPEWRITER_CHAR_MS = 30;
 const MAX_DISPLAY_CHARS = 300;
-const MIN_DISPLAY_AFTER_TYPING_MS = 2000;
+const MIN_DISPLAY_AFTER_TYPING_MS = 6000;
 const BUBBLE_FILL = { color: 0xffffff, alpha: 0.95 };
 const BUBBLE_STROKE = { color: 0x333333, width: 2 };
 
@@ -54,7 +26,7 @@ export class SpeechBubble {
   private typewriterStart = 0;
   private typing = false;
   private typingDoneAt = 0;
-  private waitingToHide = false;
+  private baseScale = 1;
 
   constructor() {
     this.container = new Container();
@@ -80,10 +52,23 @@ export class SpeechBubble {
     this.container.addChild(this.label);
   }
 
+  setBaseScale(scale: number): void {
+    this.baseScale = scale;
+    if (this._visible && !this.animating) {
+      this.container.scale.set(scale);
+    }
+  }
+
   show(text: string): void {
     this.fullText = this.prepareDisplayText(text);
     this.layoutBubble();
-    this.startShowAnimation();
+    if (this._visible) {
+      this.typing = true;
+      this.typingDoneAt = 0;
+      this.typewriterStart = performance.now();
+    } else {
+      this.startShowAnimation();
+    }
     playRandomBark();
   }
 
@@ -117,16 +102,11 @@ export class SpeechBubble {
     this.animating = "in";
     this.typing = true;
     this.typingDoneAt = 0;
-    this.waitingToHide = false;
     this.typewriterStart = now + BUBBLE_ANIM_DURATION_MS;
   }
 
   hide(): void {
-    if (!this._visible) return;
-    if (this.shouldDeferHide()) {
-      this.waitingToHide = true;
-      return;
-    }
+    if (!this._visible || this.animating === "out") return;
     this.startDismissAnimation();
   }
 
@@ -134,9 +114,16 @@ export class SpeechBubble {
     return this._visible;
   }
 
+  get canHide(): boolean {
+    return (
+      !this.typing &&
+      (this.typingDoneAt === 0 ||
+        performance.now() - this.typingDoneAt >= MIN_DISPLAY_AFTER_TYPING_MS)
+    );
+  }
+
   update(): void {
     this.advanceTypewriter();
-    this.checkDeferredHide();
     this.advanceAnimation();
   }
 
@@ -157,21 +144,7 @@ export class SpeechBubble {
     }
   }
 
-  private shouldDeferHide(): boolean {
-    return (
-      this.typing ||
-      (this.typingDoneAt > 0 &&
-        performance.now() - this.typingDoneAt < MIN_DISPLAY_AFTER_TYPING_MS)
-    );
-  }
-
-  private checkDeferredHide(): void {
-    if (!this.waitingToHide || this.shouldDeferHide()) return;
-    this.startDismissAnimation();
-  }
-
   private startDismissAnimation(): void {
-    this.waitingToHide = false;
     this.animStart = performance.now();
     this.animating = "out";
   }
@@ -185,12 +158,12 @@ export class SpeechBubble {
     if (this.animating === "in") {
       const ease =
         t < 1 ? 1 - Math.pow(1 - t, 3) * Math.cos(t * Math.PI * 0.5) : 1;
-      this.container.scale.set(ease);
+      this.container.scale.set(ease * this.baseScale);
       this.container.alpha = t;
       if (t >= 1) this.animating = null;
     } else {
       const ease = 1 - t * t;
-      this.container.scale.set(ease);
+      this.container.scale.set(ease * this.baseScale);
       this.container.alpha = ease;
       if (t >= 1) {
         this.container.visible = false;

@@ -1,10 +1,12 @@
 import { Application, Sprite, Texture } from "pixi.js";
-import {
-  MessageQueue,
+import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
+import { MessageQueue } from "./domain/message-queue.ts";
+import type {
   MiloMessage,
   MiloMessageKind,
-  connectToClaudeEventStream,
-} from "./events.ts";
+  MiloConfig,
+} from "./domain/types.ts";
 import { SpeechBubble } from "./bubble.ts";
 import {
   IDLE_ANIMATIONS,
@@ -13,6 +15,9 @@ import {
 } from "./animations.ts";
 import { createNoRepeatPicker } from "./random.ts";
 import { locale } from "./i18n/index.ts";
+import { connectToClaudeEventStream } from "./infrastructure/claude-event-stream.ts";
+import { startReminders } from "./infrastructure/tauri-reminders.ts";
+import { setMuted } from "./infrastructure/bark-audio.ts";
 
 const LOG_COLORS: Record<MiloMessageKind, string> = {
   user_prompt: "color: #81c784; font-weight: bold",
@@ -35,6 +40,8 @@ function logMessage(label: string, msg: MiloMessage, queueSize: number): void {
   );
 }
 
+let sizeFactor = 1.0;
+
 (async () => {
   const app = new Application();
   await app.init({
@@ -48,55 +55,71 @@ function logMessage(label: string, msg: MiloMessage, queueSize: number): void {
 
   const animations = await preloadAllAnimations();
   const character = createCharacter(app, animations);
-
-  const padding = 16;
-  const bgH = character.height + padding * 2;
-  const canvas = document.createElement("canvas");
-  canvas.width = app.screen.width * 0.75;
-  canvas.height = bgH;
-  const ctx = canvas.getContext("2d")!;
-  const grad = ctx.createLinearGradient(0, 0, canvas.width, 0);
-  grad.addColorStop(0, "rgba(0, 0, 0, 0)");
-  grad.addColorStop(1, "rgba(0, 0, 0, 0.2)");
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.roundRect(0, 0, canvas.width, canvas.height, 20);
-  ctx.fill();
-  const bg = new Sprite(Texture.from(canvas));
-  bg.position.set(app.screen.width * 0.25, app.screen.height - bgH);
-  app.stage.addChildAt(bg, 0);
+  const bg = createBackground(app, character);
   const bubble = createBubble(app, character);
   const messageQueue = new MessageQueue();
+
+  function layout(): void {
+    const charScale = 0.5 * sizeFactor;
+    character.scale.set(charScale);
+    character.position.set(
+      app.screen.width - character.width / 2,
+      app.screen.height,
+    );
+
+    bg.scale.set(sizeFactor);
+    bg.position.set(
+      app.screen.width * 0.25,
+      app.screen.height - bg.texture.height * sizeFactor,
+    );
+
+    bubble.setBaseScale(sizeFactor);
+    bubble.container.position.set(
+      character.x - 90 * sizeFactor,
+      character.y - character.height * character.scale.y - 100 * sizeFactor,
+    );
+  }
+
+  listen<number>("size-changed", (e) => {
+    sizeFactor = e.payload;
+    setTimeout(layout, 100);
+  });
 
   const animState = new AnimationState(
     animations,
     character,
     animations.get(IDLE_ANIMATIONS[0])!,
-    () => {
-      if (animState.barking && bubble.isVisible) {
-        bubble.hide();
-      }
-
-      const msg = messageQueue.shift();
-      if (msg) {
-        logMessage("Barking for", msg, messageQueue.length);
-        bubble.show(msg.displayText);
-        return "bark";
-      }
-      return "idle";
-    },
+    () => (messageQueue.length > 0 ? "bark" : "idle"),
   );
 
+  const MESSAGE_INTERVAL_MS = 1500;
+  let nextDisplayAt = 0;
+
   app.ticker.add(() => {
-    animState.tick(performance.now());
+    const now = performance.now();
+    animState.tick(now);
+
+    if (now >= nextDisplayAt && messageQueue.length > 0) {
+      const msg = messageQueue.shift()!;
+      logMessage("Showing", msg, messageQueue.length);
+      bubble.show(msg.displayText);
+      nextDisplayAt = now + MESSAGE_INTERVAL_MS;
+    }
+
+    if (messageQueue.length === 0 && bubble.isVisible && bubble.canHide) {
+      bubble.hide();
+    }
+
     bubble.update();
   });
 
-  messageQueue.onMessage((msg) => {
-    logMessage("Queued", msg, messageQueue.length);
-  });
+  const config = await invoke<MiloConfig>("get_config");
+  sizeFactor = config.size_factor;
+  layout();
+  setMuted(config.muted);
 
   connectToClaudeEventStream(messageQueue);
+  startReminders(messageQueue, config);
 })();
 
 function createCharacter(
@@ -113,6 +136,26 @@ function createCharacter(
   character.scale.set(0.5);
   app.stage.addChild(character);
   return character;
+}
+
+function createBackground(app: Application, character: Sprite): Sprite {
+  const padding = 16;
+  const bgH = character.height + padding * 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = app.screen.width * 0.75;
+  canvas.height = bgH;
+  const ctx = canvas.getContext("2d")!;
+  const grad = ctx.createLinearGradient(0, 0, canvas.width, 0);
+  grad.addColorStop(0, "rgba(0, 0, 0, 0)");
+  grad.addColorStop(1, "rgba(0, 0, 0, 0.2)");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, canvas.width, canvas.height, 20);
+  ctx.fill();
+  const bg = new Sprite(Texture.from(canvas));
+  bg.position.set(app.screen.width * 0.25, app.screen.height - bgH);
+  app.stage.addChildAt(bg, 0);
+  return bg;
 }
 
 function createBubble(app: Application, character: Sprite): SpeechBubble {

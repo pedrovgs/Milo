@@ -1,52 +1,31 @@
 # Milo
 
-Milo is a desktop pet companion for [Claude Code](https://docs.anthropic.com/en/docs/claude-code). It sits as a transparent overlay in the bottom-right corner of your screen and reacts to Claude Code activity in real time — barking, showing speech bubbles, and playing sounds as Claude edits files, runs commands, searches the web, and more.
+Milo is a desktop pet companion for [Claude Code](https://docs.anthropic.com/en/docs/claude-code). It sits as a transparent overlay in the bottom-right corner of your screen and reacts to Claude Code activity in real time -- barking, showing speech bubbles, and playing sounds as Claude edits files, runs commands, searches the web, and more.
 
 ```
-┌──────────────┐  stdin/JSON  ┌──────────┐  HTTP POST  ┌──────────────┐  WebSocket  ┌──────────────────┐
-│  Claude Code  │ ──────────▶ │  hook.js  │ ──────────▶ │  server.js   │ ──────────▶ │  Milo (Tauri +   │
-│  (any event)  │             │           │             │  :6271       │             │  PixiJS overlay)  │
-└──────────────┘             └──────────┘             └──────────────┘             └──────────────────┘
-```
-
-## Project Structure
-
-```
-milo/
-├── claude/                  # Claude Code event stream server
-│   ├── src/
-│   │   ├── types.ts         # Event types and payload interfaces
-│   │   ├── hook.ts          # Hook handler — reads stdin, POSTs to server
-│   │   ├── server.ts        # WebSocket + HTTP server (port 6271)
-│   │   └── install.ts       # Installs/uninstalls hooks in Claude settings
-│   └── bin/                 # CLI entry points
-├── pixijs/
-│   ├── art/                 # Source animation frames
-│   └── milo/                # Tauri v2 + PixiJS desktop app
-│       ├── src/
-│       │   ├── main.ts      # App entry, animation loop, message queue
-│       │   ├── animations.ts # Animation state machine (idle/bark)
-│       │   ├── bubble.ts    # Speech bubble overlay
-│       │   ├── events.ts    # WebSocket client for Claude events
-│       │   ├── bark-audio.ts # Bark sound effects
-│       │   └── random.ts    # No-repeat random picker utility
-│       ├── public/assets/   # Animation frames + sound files
-│       └── src-tauri/       # Tauri v2 Rust backend
-│           ├── src/lib.rs   # Window setup (transparent, click-through)
-│           └── tauri.conf.json
-└── tools/
-    └── sprite-extractor/    # Extracts animation frames from video files
++--------------+  stdin/JSON  +----------+  HTTP POST  +--------------+  WebSocket  +------------------+
+|  Claude Code | -----------> |  hook.js | -----------> |  server.js   | -----------> |  Milo (Tauri +   |
+|  (any event) |              |          |              |  :6271       |              |  PixiJS overlay) |
++--------------+              +----------+              +--------------+              +------------------+
 ```
 
 ## Prerequisites
 
 - **Node.js** >= 20
 - **Rust** stable >= 1.77.2 (`rustup default stable`)
+- **Tauri CLI** (installed as a dev dependency via npm)
 - **npm**
 
 ## Getting Started
 
-### 1. Set up the Claude event server
+### 1. Install dependencies
+
+```bash
+cd pixijs/milo
+npm install
+```
+
+### 2. Set up the Claude event server
 
 ```bash
 cd claude
@@ -58,17 +37,16 @@ npm start
 
 This registers Claude Code hooks that forward all lifecycle events to a local WebSocket server on port 6271. See [`claude/README.md`](claude/README.md) for full details.
 
-### 2. Run Milo in development mode
+### 3. Run Milo in development mode
 
 ```bash
 cd pixijs/milo
-npm install
 npm run tauri:dev
 ```
 
-This starts the Vite dev server (port 8080) and opens the Tauri window — a transparent, frameless overlay pinned to the bottom-right of your screen. Changes to the TypeScript/PixiJS code hot-reload automatically.
+This starts the Vite dev server (port 8080) and opens the Tauri window -- a transparent, frameless overlay pinned to the bottom-right of your screen. Changes to the TypeScript/PixiJS code hot-reload automatically.
 
-### 3. Build the production app
+### 4. Build the production app
 
 ```bash
 cd pixijs/milo
@@ -76,13 +54,84 @@ npm run tauri:build
 ```
 
 Output:
-- `src-tauri/target/release/bundle/macos/Milo.app`
-- `src-tauri/target/release/bundle/dmg/Milo_0.1.0_aarch64.dmg`
+- `pixijs/milo/src-tauri/target/release/bundle/macos/Milo.app`
+- `pixijs/milo/src-tauri/target/release/bundle/dmg/Milo_0.1.0_aarch64.dmg`
 
-### 4. Run the built app
+### 5. Run the built app
 
 ```bash
 open pixijs/milo/src-tauri/target/release/bundle/macos/Milo.app
+```
+
+## Testing
+
+### Run tests
+
+```bash
+cd pixijs/milo
+npm test
+```
+
+### Lint, format, and type check
+
+```bash
+cd pixijs/milo
+npm run lint
+npx prettier --check src/
+npx tsc --noEmit
+```
+
+## Architecture
+
+The frontend TypeScript codebase follows a clean architecture with three layers:
+
+```
+pixijs/milo/src/
+  domain/               # Pure business logic, no external dependencies
+    types.ts            # Core types (MiloMessage, ClaudeEvent, configs)
+    message-queue.ts    # FIFO message queue with listener support
+    event-classifier.ts # Classifies Claude events into Milo messages
+    reminder-scheduler.ts # Reminder timing calculations and state management
+    text.ts             # Text processing (markdown stripping, truncation)
+  infrastructure/       # External system adapters
+    claude-event-stream.ts # WebSocket client for Claude event server
+    tauri-reminders.ts  # Bridges Tauri events to the reminder manager
+    bark-audio.ts       # Audio playback and mute state via Tauri events
+  animations.ts         # PixiJS animation state machine (idle/bark)
+  bubble.ts             # PixiJS speech bubble rendering
+  main.ts               # Composition root: wires everything together
+  random.ts             # No-repeat random picker utility
+  session-names.ts      # Maps session IDs to funny display names
+  i18n/                 # Localization (en, es, fr, de, it, pt, zh, ja)
+```
+
+**Domain layer** contains pure functions and classes with no dependencies on Tauri, WebSocket, or PixiJS. All domain logic is independently testable.
+
+**Infrastructure layer** adapts external systems (Tauri event API, WebSocket, HTML Audio) to domain interfaces.
+
+**Composition root** (`main.ts`) initializes PixiJS, wires domain and infrastructure together, and runs the animation/message display loop.
+
+## Project Structure
+
+```
+milo/
+  claude/                  # Claude Code event stream server
+    src/
+      types.ts             # Event types and payload interfaces
+      hook.ts              # Hook handler -- reads stdin, POSTs to server
+      server.ts            # WebSocket + HTTP server (port 6271)
+      install.ts           # Installs/uninstalls hooks in Claude settings
+    bin/                   # CLI entry points
+  pixijs/
+    art/                   # Source animation frames
+    milo/                  # Tauri v2 + PixiJS desktop app (see Architecture above)
+      public/assets/       # Animation frames + sound files
+      src-tauri/           # Tauri v2 Rust backend
+        src/lib.rs         # Window setup (transparent, click-through)
+        tauri.conf.json
+  tools/
+    sprite-extractor/      # Extracts animation frames from video files
+  .github/workflows/ci.yml # CI pipeline (lint, format, typecheck, test, build)
 ```
 
 ## How It Works
@@ -94,6 +143,7 @@ open pixijs/milo/src-tauri/target/release/bundle/macos/Milo.app
    - A **speech bubble** with context about what Claude is doing
    - A **bark sound effect** (randomly chosen, no repeats)
 4. Between events, Milo plays **idle animations** in a loop.
+5. **Reminders** fire on configurable schedules (daily or hourly intervals) and display with a bell prefix in the speech bubble to differentiate them from Claude activity messages.
 
 ## Tauri Window Configuration
 
@@ -107,15 +157,26 @@ The desktop overlay is configured as:
 
 ## Available Scripts
 
-| Directory | Command | Description |
-|-----------|---------|-------------|
-| `claude/` | `npm start` | Start the event stream server |
-| `claude/` | `npm run install-hooks` | Register hooks in Claude Code settings |
-| `claude/` | `npm run uninstall-hooks` | Remove hooks from Claude Code settings |
-| `pixijs/milo/` | `npm run tauri:dev` | Development mode with hot reload |
-| `pixijs/milo/` | `npm run tauri:build` | Build the production `.app` bundle |
-| `pixijs/milo/` | `npm run dev` | Run PixiJS frontend only (browser) |
+### pixijs/milo/
+
+| Command | Description |
+|---------|-------------|
+| `npm run tauri:dev` | Development mode with hot reload |
+| `npm run tauri:build` | Build the production `.app` bundle |
+| `npm run dev` | Run PixiJS frontend only (browser) |
+| `npm test` | Run tests |
+| `npm run lint` | Run ESLint |
+| `npx prettier --check src/` | Check formatting |
+| `npx tsc --noEmit` | Type check |
+
+### claude/
+
+| Command | Description |
+|---------|-------------|
+| `npm start` | Start the event stream server |
+| `npm run install-hooks` | Register hooks in Claude Code settings |
+| `npm run uninstall-hooks` | Remove hooks from Claude Code settings |
 
 ## License
 
-Apache License 2.0 — see [LICENSE](LICENSE).
+Apache License 2.0 -- see [LICENSE](LICENSE).
