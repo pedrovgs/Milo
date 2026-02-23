@@ -55,7 +55,7 @@ let sizeFactor = 1.0;
 
   const animations = await preloadAllAnimations();
   const character = createCharacter(app, animations);
-  const bg = createBackground(app, character);
+  const bg = createBackground(app);
   const bubble = createBubble(app, character);
   const messageQueue = new MessageQueue();
 
@@ -135,17 +135,19 @@ function createCharacter(
   return character;
 }
 
-function createBackground(app: Application, character: Sprite): Sprite {
-  const padding = 16;
-  const bgH = character.height + padding * 2;
+function createBackground(app: Application): Sprite {
   const canvas = document.createElement("canvas");
   canvas.width = app.screen.width;
   canvas.height = app.screen.height;
   const ctx = canvas.getContext("2d")!;
   const radius = Math.hypot(canvas.width, canvas.height);
   const grad = ctx.createRadialGradient(
-    canvas.width, canvas.height, 0,
-    canvas.width, canvas.height, radius,
+    canvas.width,
+    canvas.height,
+    0,
+    canvas.width,
+    canvas.height,
+    radius,
   );
   grad.addColorStop(0, "rgba(0, 0, 0, 0.35)");
   grad.addColorStop(1, "rgba(0, 0, 0, 0)");
