@@ -1,6 +1,16 @@
-# Milo
+# 🐕 Milo
 
-Milo is a desktop pet companion for [Claude Code](https://docs.anthropic.com/en/docs/claude-code). It sits as a transparent overlay in the bottom-right corner of your screen and reacts to Claude Code activity in real time -- barking, showing speech bubbles, and playing sounds as Claude edits files, runs commands, searches the web, and more.
+<p align="center">
+  <img src="screenshots/milo.png" alt="Milo" width="300" />
+</p>
+
+Milo is a desktop pet companion for [Claude Code](https://docs.anthropic.com/en/docs/claude-code). It sits as a transparent overlay in the bottom-right corner of your screen and reacts to Claude Code activity in real time — barking, showing speech bubbles, and playing sounds as Claude edits files, runs commands, searches the web, and more.
+
+<p align="center">
+  <img src="screenshots/milo.gif" alt="Milo in action" />
+</p>
+
+## 🏗️ Architecture Overview
 
 ```
 +--------------+  stdin/JSON  +----------+  HTTP POST  +--------------+  WebSocket  +------------------+
@@ -9,14 +19,14 @@ Milo is a desktop pet companion for [Claude Code](https://docs.anthropic.com/en/
 +--------------+              +----------+              +--------------+              +------------------+
 ```
 
-## Prerequisites
+## 📋 Prerequisites
 
 - **Node.js** >= 20
 - **Rust** stable >= 1.77.2 (`rustup default stable`)
 - **Tauri CLI** (installed as a dev dependency via npm)
 - **npm**
 
-## Getting Started
+## 🚀 Getting Started
 
 ### 1. Install dependencies
 
@@ -44,7 +54,7 @@ cd pixijs/milo
 npm run tauri:dev
 ```
 
-This starts the Vite dev server (port 8080) and opens the Tauri window -- a transparent, frameless overlay pinned to the bottom-right of your screen. Changes to the TypeScript/PixiJS code hot-reload automatically.
+This starts the Vite dev server (port 8080) and opens the Tauri window — a transparent, frameless overlay pinned to the bottom-right of your screen. Changes to the TypeScript/PixiJS code hot-reload automatically.
 
 ### 4. Build the production app
 
@@ -63,7 +73,7 @@ Output:
 open pixijs/milo/src-tauri/target/release/bundle/macos/Milo.app
 ```
 
-## Testing
+## 🧪 Testing
 
 ### Run tests
 
@@ -81,7 +91,7 @@ npx prettier --check src/
 npx tsc --noEmit
 ```
 
-## Architecture
+## 🧱 Architecture
 
 The frontend TypeScript codebase follows a clean architecture with three layers:
 
@@ -105,20 +115,20 @@ pixijs/milo/src/
   i18n/                 # Localization (en, es, fr, de, it, pt, zh, ja)
 ```
 
-**Domain layer** contains pure functions and classes with no dependencies on Tauri, WebSocket, or PixiJS. All domain logic is independently testable.
+**Domain layer** — Pure functions and classes with no dependencies on Tauri, WebSocket, or PixiJS. All domain logic is independently testable.
 
-**Infrastructure layer** adapts external systems (Tauri event API, WebSocket, HTML Audio) to domain interfaces.
+**Infrastructure layer** — Adapts external systems (Tauri event API, WebSocket, HTML Audio) to domain interfaces.
 
-**Composition root** (`main.ts`) initializes PixiJS, wires domain and infrastructure together, and runs the animation/message display loop.
+**Composition root** (`main.ts`) — Initializes PixiJS, wires domain and infrastructure together, and runs the animation/message display loop.
 
-## Project Structure
+## 📂 Project Structure
 
 ```
 milo/
   claude/                  # Claude Code event stream server
     src/
       types.ts             # Event types and payload interfaces
-      hook.ts              # Hook handler -- reads stdin, POSTs to server
+      hook.ts              # Hook handler — reads stdin, POSTs to server
       server.ts            # WebSocket + HTTP server (port 6271)
       install.ts           # Installs/uninstalls hooks in Claude settings
     bin/                   # CLI entry points
@@ -134,28 +144,28 @@ milo/
   .github/workflows/ci.yml # CI pipeline (lint, format, typecheck, test, build)
 ```
 
-## How It Works
+## ⚙️ How It Works
 
 1. **Claude Code** fires hook events (session start, tool use, task complete, etc.) which are piped to `hook.js` via stdin.
 2. **The event server** (`claude/`) receives these via HTTP POST, stores them in a ring buffer, and broadcasts them over WebSocket.
 3. **Milo** (`pixijs/milo/`) connects to the WebSocket stream, classifies each event, queues a message, and triggers:
-   - A **bark animation** (randomly chosen, no repeats)
-   - A **speech bubble** with context about what Claude is doing
-   - A **bark sound effect** (randomly chosen, no repeats)
+   - A **bark animation** 🐾 (randomly chosen, no repeats)
+   - A **speech bubble** 💬 with context about what Claude is doing
+   - A **bark sound effect** 🔊 (randomly chosen, no repeats)
 4. Between events, Milo plays **idle animations** in a loop.
-5. **Reminders** fire on configurable schedules (daily or hourly intervals) and display with a bell prefix in the speech bubble to differentiate them from Claude activity messages.
+5. **Reminders** 🔔 fire on configurable schedules (daily or hourly intervals) and display with a bell prefix in the speech bubble to differentiate them from Claude activity messages.
 
-## Tauri Window Configuration
+## 🪟 Tauri Window Configuration
 
 The desktop overlay is configured as:
 - **Transparent** background (no visible window chrome)
 - **Frameless** (no title bar or decorations)
 - **Always on top** of other windows
 - **Click-through** enabled (clicks pass through transparent areas)
-- **Hidden from Dock/taskbar**
+- **Hidden** from Dock/taskbar
 - **Positioned** at the bottom-right corner of the screen
 
-## Available Scripts
+## 📜 Available Scripts
 
 ### pixijs/milo/
 
@@ -177,6 +187,6 @@ The desktop overlay is configured as:
 | `npm run install-hooks` | Register hooks in Claude Code settings |
 | `npm run uninstall-hooks` | Remove hooks from Claude Code settings |
 
-## License
+## 📄 License
 
-Apache License 2.0 -- see [LICENSE](LICENSE).
+Apache License 2.0 — see [LICENSE](LICENSE).
