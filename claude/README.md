@@ -1,20 +1,26 @@
-# 📡 Claude Event Stream
+# 📡 Milo Event Stream (Claude + Codex)
 
-A lightweight TypeScript service that captures **all** Claude Code hook events and streams them in real-time over WebSocket. This lets any external tool (dashboards, loggers, the Milo app) observe what Claude is doing as it works.
+A lightweight TypeScript service that captures coding-agent activity and streams it in real-time over WebSocket. It currently supports:
+- Claude Code hook events (via stdin hook bridge)
+- Codex CLI session events (via JSONL tailing from `~/.codex/sessions`)
 
 ## 🏗️ How It Works
 
 ```
 ┌──────────────┐   stdin/JSON   ┌──────────┐   HTTP POST   ┌──────────────┐   WebSocket   ┌─────────┐
-│  Claude Code  │ ────────────▶ │  hook.js  │ ────────────▶ │  server.js   │ ────────────▶ │ Clients │
-│  (any event)  │               │           │               │  :6271       │               │         │
-└──────────────┘               └──────────┘               └──────────────┘               └─────────┘
+│ Claude Code  │ ────────────▶ │  hook.js  │ ────────────▶ │              │ ────────────▶ │ Clients │
+└──────────────┘               └──────────┘               │  server.js   │               └─────────┘
+                                                          │  :6271       │
+┌──────────────┐  JSONL tail   ┌────────────────────────┐ │              │
+│  Codex CLI   │ ────────────▶ │ ~/.codex/sessions/*    │▶│              │
+└──────────────┘               └────────────────────────┘ └──────────────┘
 ```
 
-1. **Claude Code** fires a hook event (session start, tool use, notification, etc.) and pipes the JSON payload to `hook.js` via stdin.
-2. **`hook.js`** reads the payload and POSTs it to the local event server. It always exits 0 so it never blocks Claude.
-3. **`server.js`** receives the event, stores it in an in-memory ring buffer (last 100 events), and broadcasts it to all connected WebSocket clients.
-4. **Any WebSocket client** receives events in real-time and can optionally request the full history on connect.
+1. **Claude Code** fires hook events and pipes JSON payloads to `hook.js`.
+2. **`hook.js`** forwards those payloads to `server.js` via HTTP POST and always exits `0`.
+3. **Codex adapter** tails JSONL files under `~/.codex/sessions` and maps lines to canonical events.
+4. **`server.js`** stores canonical events in an in-memory ring buffer (last 100 events) and broadcasts them over WebSocket.
+5. **Any WebSocket client** receives live events and can request history on connect.
 
 ## 📦 Project Structure
 
@@ -24,7 +30,9 @@ claude/
 │   ├── types.ts      # 🔷 Event types, payload interfaces, server config
 │   ├── hook.ts       # 🪝 Hook handler — reads stdin, POSTs to server
 │   ├── server.ts     # 🖥️  WebSocket + HTTP server
-│   └── install.ts    # ⚙️  Installs/uninstalls hooks in Claude settings
+│   ├── install.ts    # ⚙️  Installs/uninstalls hooks in Claude settings
+│   ├── service.ts    # 🍎 Launch Agent install/uninstall/status
+│   └── providers/    # 🔌 Provider adapters (claude, codex)
 ├── bin/
 │   ├── hook          # 🪝 CLI entry point for the hook
 │   └── server        # 🖥️  CLI entry point for the server
@@ -48,13 +56,22 @@ npm install
 npm run build
 ```
 
-### 3. Install hooks into Claude Code
+### 3. Configure providers
 
 ```bash
+# Claude provider (optional, only needed if using Claude Code)
 npm run install-hooks
+
+# Run server in desired provider mode
+MILO_EVENT_PROVIDERS=claude npm start
+MILO_EVENT_PROVIDERS=codex npm start
+MILO_EVENT_PROVIDERS=both npm start
 ```
 
-This registers `hook.js` for all 17 Claude Code lifecycle events in your `~/.claude/settings.json` (or project-level). You'll be prompted to choose global vs project scope.
+Notes:
+- Installing hooks registers `hook.js` in `~/.claude/settings.json` (or project `.claude/settings.json`).
+- Codex ingestion reads persisted sessions from `~/.codex/sessions`.
+- Codex sessions started with `--ephemeral` are not written to disk, so they cannot be tailed.
 
 ### 4. Start the server
 
@@ -89,6 +106,8 @@ Connect to `ws://localhost:6271` to receive events in real-time.
 **Each live event** arrives as:
 ```json
 {
+  "provider": "claude",
+  "kind": "tool_start",
   "event": "PreToolUse",
   "timestamp": 1708618234000,
   "session_id": "abc-123",
@@ -98,33 +117,33 @@ Connect to `ws://localhost:6271` to receive events in real-time.
 
 ## 🪝 Supported Hook Events
 
-All 17 Claude Code lifecycle events are captured:
+Claude lifecycle events are captured (SessionStart, PreToolUse, TaskCompleted, Stop, etc.).
+Codex lifecycle/tool events are captured from session logs (`task_started`, `task_complete`, `function_call`, `exec_command_begin/end`, `web_search_begin/end`, etc.).
 
-| Event | When it fires |
-|-------|--------------|
-| 🟢 `SessionStart` | A new Claude Code session begins |
-| 🔴 `SessionEnd` | A session ends |
-| 💬 `UserPromptSubmit` | The user sends a prompt |
-| 🔧 `PreToolUse` | Before a tool is executed |
-| ✅ `PostToolUse` | After a tool completes successfully |
-| ❌ `PostToolUseFailure` | After a tool fails |
-| 🔐 `PermissionRequest` | Claude asks for permission |
-| 🔔 `Notification` | A notification is triggered |
-| 🛑 `Stop` | Claude stops generating |
-| 🤖 `SubagentStart` | A subagent is spawned |
-| 🏁 `SubagentStop` | A subagent finishes |
-| ✔️ `TaskCompleted` | A task is marked complete |
-| 💤 `TeammateIdle` | A teammate agent becomes idle |
-| 📦 `PreCompact` | Before context compaction |
-| ⚙️ `ConfigChange` | Settings are modified |
-| 🌳 `WorktreeCreate` | A git worktree is created |
-| 🗑️ `WorktreeRemove` | A git worktree is removed |
+Canonical event kinds emitted by the server:
+
+| Kind | Meaning |
+|------|---------|
+| `session_start` | A new turn/session started |
+| `session_end` | A session ended |
+| `user_prompt` | User submitted input |
+| `assistant_message` | Agent emitted a message |
+| `tool_start` | Tool execution started |
+| `tool_end` | Tool execution completed |
+| `task_completed` | Task/turn completed |
+| `task_interrupted` | Task/turn interrupted |
+| `web_search_start` | Web search started |
+| `web_search_end` | Web search completed |
+| `unknown` | Unmapped source event |
 
 ## ⚙️ Configuration
 
 | Environment Variable | Default | Description |
 |---------------------|---------|-------------|
 | `CLAUDE_EVENT_PORT` | `6271` | Port for both HTTP and WebSocket |
+| `MILO_EVENT_PROVIDERS` | `claude` | Enabled providers: `claude`, `codex`, `both` |
+| `CODEX_SESSIONS_DIR` | `~/.codex/sessions` | Codex session log root |
+| `CODEX_POLL_MS` | `2000` | Codex session poll interval in milliseconds |
 
 Server defaults (in `types.ts`):
 
@@ -133,6 +152,9 @@ Server defaults (in `types.ts`):
 | `port` | `6271` | Server port |
 | `historySize` | `100` | Max events kept in memory |
 | `sendHistoryOnConnect` | `true` | Send event history to new WS clients |
+| `providers` | `["claude"]` | Enabled provider adapters |
+| `codexSessionsDir` | `~/.codex/sessions` | Default Codex session root |
+| `codexPollMs` | `2000` | Default Codex tail poll interval |
 
 ## 🧹 Uninstalling
 

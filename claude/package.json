@@ -1,7 +1,7 @@
 {
   "name": "claude-event-stream",
   "version": "1.0.0",
-  "description": "Captures Claude Code hook events and streams them over WebSocket",
+  "description": "Captures Claude Code and Codex events and streams them over WebSocket",
   "main": "dist/server.js",
   "bin": {
     "claude-event-server": "./bin/server",

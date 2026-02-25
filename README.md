@@ -4,7 +4,7 @@
   <img src="screenshots/milo.png" alt="Milo" width="300" />
 </p>
 
-Milo is a desktop pet companion for [Claude Code](https://docs.anthropic.com/en/docs/claude-code). It sits as a transparent overlay in the bottom-right corner of your screen and reacts to Claude Code activity in real time — barking, showing speech bubbles, and playing sounds as Claude edits files, runs commands, searches the web, and more.
+Milo is a desktop pet companion for [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and Codex CLI. It sits as a transparent overlay in the bottom-right corner of your screen and reacts to agent activity in real time — barking, showing speech bubbles, and playing sounds as your coding assistant edits files, runs commands, and searches the web.
 
 <p align="center">
   <img src="screenshots/demo.gif" alt="Milo in action" />
@@ -19,11 +19,20 @@ git clone https://github.com/pedrogomez/milo.git
 cd milo && ./scripts/install.sh
 ```
 
+Optional provider mode:
+
+```bash
+./scripts/install.sh --provider codex
+./scripts/install.sh --provider claude
+./scripts/install.sh --provider both
+```
+
 The install script will:
 1. Verify prerequisites (Node.js >= 20, Rust, npm)
-2. Build the Claude event server and install hooks into `~/.claude/settings.json`
-3. Register the event server as a **macOS Launch Agent** (starts automatically at login)
-4. Build the Milo desktop app and copy `Milo.app` to `/Applications` (macOS)
+2. Build the Milo event server
+3. Optionally install Claude hooks into `~/.claude/settings.json` (when provider includes `claude`)
+4. Register the event server as a **macOS Launch Agent** (starts automatically at login)
+5. Build the Milo desktop app and copy `Milo.app` to `/Applications` (macOS)
 
 ### Manual install
 
@@ -34,14 +43,14 @@ git clone https://github.com/pedrogomez/milo.git
 cd milo
 ```
 
-**2. Build the Claude event server**
+**2. Build and configure the event server**
 
 ```bash
 cd claude
 npm install
 npm run build
-npm run install-hooks     # registers hooks in ~/.claude/settings.json
-npm run install-service   # registers a Launch Agent (auto-starts at login)
+npm run install-hooks                             # required only for Claude
+MILO_EVENT_PROVIDERS=both npm run install-service # claude | codex | both
 ```
 
 **3. Build and run the Milo desktop app**
@@ -67,7 +76,7 @@ To manage the event server service:
 cd claude
 npm run service-status      # check if the service is running
 npm run uninstall-service   # stop and remove the Launch Agent
-npm run install-service     # re-install if needed
+MILO_EVENT_PROVIDERS=both npm run install-service  # re-install with provider mode
 ```
 
 Server logs are written to `~/Library/Logs/Milo/`.
@@ -75,10 +84,15 @@ Server logs are written to `~/Library/Logs/Milo/`.
 ## 🏗️ Architecture Overview
 
 ```
-+--------------+  stdin/JSON  +----------+  HTTP POST  +--------------+  WebSocket  +------------------+
-|  Claude Code | -----------> |  hook.js | -----------> |  server.js   | -----------> |  Milo (Tauri +   |
-|  (any event) |              |          |              |  :6271       |              |  PixiJS overlay) |
-+--------------+              +----------+              +--------------+              +------------------+
++--------------+  stdin/JSON  +----------+  HTTP POST  +--------------+
+|  Claude Code | -----------> |  hook.js | -----------> |              |
+|  (hooks)     |              |          |              |              |
++--------------+              +----------+              |  server.js   |  WebSocket  +------------------+
+                                                        |  :6271       | -----------> |  Milo (Tauri +   |
++--------------+  JSONL tail   +---------------------+  |              |              |  PixiJS overlay) |
+|  Codex CLI   | ------------> | ~/.codex/sessions/* |->|              |              +------------------+
+|  (sessions)  |               |  (polling tailer)   |  +--------------+
++--------------+               +---------------------+
 ```
 
 ## 📋 Prerequisites
@@ -97,17 +111,28 @@ cd pixijs/milo
 npm install
 ```
 
-### 2. Set up the Claude event server
+### 2. Set up the event server
 
 ```bash
 cd claude
 npm install
 npm run build
+
+# Claude only
 npm run install-hooks
-npm start
+MILO_EVENT_PROVIDERS=claude npm start
+
+# Codex only
+MILO_EVENT_PROVIDERS=codex npm start
+
+# Both
+# (install Claude hooks once, then run both providers)
+npm run install-hooks
+MILO_EVENT_PROVIDERS=both npm start
 ```
 
-This registers Claude Code hooks that forward all lifecycle events to a local WebSocket server on port 6271. See [`claude/README.md`](claude/README.md) for full details.
+For Codex, Milo tails `~/.codex/sessions` JSONL files. Codex sessions started with `--ephemeral` are not persisted, so they cannot be streamed via file tailing.
+See [`claude/README.md`](claude/README.md) for full backend details.
 
 ### 3. Run Milo in development mode
 
@@ -160,13 +185,13 @@ The frontend TypeScript codebase follows a clean architecture with three layers:
 ```
 pixijs/milo/src/
   domain/               # Pure business logic, no external dependencies
-    types.ts            # Core types (MiloMessage, ClaudeEvent, configs)
+    types.ts            # Core types (MiloMessage, AgentEvent, configs)
     message-queue.ts    # FIFO message queue with listener support
-    event-classifier.ts # Classifies Claude events into Milo messages
+    event-classifier.ts # Classifies provider events into Milo messages
     reminder-scheduler.ts # Reminder timing calculations and state management
     text.ts             # Text processing (markdown stripping, truncation)
   infrastructure/       # External system adapters
-    claude-event-stream.ts # WebSocket client for Claude event server
+    agent-event-stream.ts  # WebSocket client for Milo event server
     tauri-reminders.ts  # Bridges Tauri events to the reminder manager
     bark-audio.ts       # Audio playback and mute state via Tauri events
   animations.ts         # PixiJS animation state machine (idle/bark)
@@ -187,12 +212,13 @@ pixijs/milo/src/
 
 ```
 milo/
-  claude/                  # Claude Code event stream server
+  claude/                  # Event stream server (Claude + Codex adapters)
     src/
-      types.ts             # Event types and payload interfaces
-      hook.ts              # Hook handler — reads stdin, POSTs to server
+      types.ts             # Canonical event types and server config
+      hook.ts              # Claude hook handler — reads stdin, POSTs to server
       server.ts            # WebSocket + HTTP server (port 6271)
       install.ts           # Installs/uninstalls hooks in Claude settings
+      providers/           # Provider adapters (claude, codex)
     bin/                   # CLI entry points
   pixijs/
     art/                   # Source animation frames
@@ -208,14 +234,15 @@ milo/
 
 ## ⚙️ How It Works
 
-1. **Claude Code** fires hook events (session start, tool use, task complete, etc.) which are piped to `hook.js` via stdin.
-2. **The event server** (`claude/`) receives these via HTTP POST, stores them in a ring buffer, and broadcasts them over WebSocket.
-3. **Milo** (`pixijs/milo/`) connects to the WebSocket stream, classifies each event, queues a message, and triggers:
+1. **Claude Code** emits hook events piped to `hook.js`, which forwards them to the server.
+2. **Codex CLI** writes session JSONL files in `~/.codex/sessions`, and the server tails them.
+3. **The event server** (`claude/`) normalizes provider events, stores them in a ring buffer, and broadcasts them over WebSocket.
+4. **Milo** (`pixijs/milo/`) connects to the WebSocket stream, classifies each event, queues a message, and triggers:
    - A **bark animation** 🐾 (randomly chosen, no repeats)
-   - A **speech bubble** 💬 with context about what Claude is doing
+   - A **speech bubble** 💬 with context about what the coding agent is doing
    - A **bark sound effect** 🔊 (randomly chosen, no repeats)
-4. Between events, Milo plays **idle animations** in a loop.
-5. **Reminders** 🔔 fire on configurable schedules (daily or hourly intervals) and display with a bell prefix in the speech bubble to differentiate them from Claude activity messages.
+5. Between events, Milo plays **idle animations** in a loop.
+6. **Reminders** 🔔 fire on configurable schedules (daily or hourly intervals) and display with a bell prefix in the speech bubble to differentiate them from agent activity messages.
 
 ## 🪟 Tauri Window Configuration
 
@@ -251,6 +278,13 @@ The desktop overlay is configured as:
 | `npm run install-service` | Register Launch Agent (auto-start at login) |
 | `npm run uninstall-service` | Stop and remove the Launch Agent |
 | `npm run service-status` | Check if the service is running |
+| `npm test` | Run backend adapter tests |
+
+Environment variables for `npm start` / service install:
+- `MILO_EVENT_PROVIDERS` (`claude`, `codex`, `both`; default `claude`)
+- `CLAUDE_EVENT_PORT` (default `6271`)
+- `CODEX_SESSIONS_DIR` (default `~/.codex/sessions`)
+- `CODEX_POLL_MS` (default `2000`)
 
 
 
