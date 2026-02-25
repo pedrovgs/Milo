@@ -15,7 +15,7 @@ import {
 } from "./animations.ts";
 import { createNoRepeatPicker } from "./random.ts";
 import { locale } from "./i18n/index.ts";
-import { connectToClaudeEventStream } from "./infrastructure/claude-event-stream.ts";
+import { connectToAgentEventStream } from "./infrastructure/agent-event-stream.ts";
 import { startReminders } from "./infrastructure/tauri-reminders.ts";
 import { setMuted } from "./infrastructure/bark-audio.ts";
 
@@ -115,7 +115,7 @@ let sizeFactor = 1.0;
   layout();
   setMuted(config.muted);
 
-  connectToClaudeEventStream(messageQueue);
+  connectToAgentEventStream(messageQueue);
   startReminders(messageQueue, config);
 })();
 

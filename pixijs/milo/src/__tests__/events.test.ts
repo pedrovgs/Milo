@@ -1,17 +1,37 @@
-import { describe, it, expect } from "vitest";
-import { classifyEvent } from "../domain/event-classifier.ts";
+import { beforeAll, describe, it, expect } from "vitest";
 import { MessageQueue } from "../domain/message-queue.ts";
-import type { ClaudeEvent, MiloMessage } from "../domain/types.ts";
+import type { AgentEvent, MiloMessage } from "../domain/types.ts";
+
+let classifyEventFn: (event: AgentEvent) => MiloMessage | null;
+
+function classifyEvent(event: AgentEvent): MiloMessage | null {
+  if (!classifyEventFn) {
+    throw new Error("classifyEvent not initialized");
+  }
+  return classifyEventFn(event);
+}
+
+beforeAll(async () => {
+  Object.defineProperty(globalThis, "navigator", {
+    value: { language: "en-US" },
+    configurable: true,
+  });
+
+  const classifier = await import("../domain/event-classifier.ts");
+  classifyEventFn = classifier.classifyEvent;
+});
 
 function makeEvent(
   event: string,
   data: Record<string, unknown> = {},
-): ClaudeEvent {
+  overrides: Partial<AgentEvent> = {},
+): AgentEvent {
   return {
     event,
     timestamp: Date.now(),
     session_id: `test-session-${event}`,
     data,
+    ...overrides,
   };
 }
 
@@ -197,6 +217,62 @@ describe("classifyEvent", () => {
 
     expect(result).not.toBeNull();
     expect(result!.text).toBe("primary text");
+  });
+
+  it("classifies codex session_start kind", () => {
+    const result = classifyEvent(
+      makeEvent(
+        "task_started",
+        {},
+        { provider: "codex", kind: "session_start" },
+      ),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.kind).toBe("task_started");
+    expect(result!.text).toBeNull();
+  });
+
+  it("classifies codex task_completed using last_agent_message", () => {
+    const result = classifyEvent(
+      makeEvent(
+        "task_complete",
+        { last_agent_message: "Codex done" },
+        { provider: "codex", kind: "task_completed" },
+      ),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.kind).toBe("task_completed");
+    expect(result!.text).toBe("Codex done");
+  });
+
+  it("classifies codex exec_command as Bash tool activity", () => {
+    const result = classifyEvent(
+      makeEvent(
+        "function_call",
+        { tool_name: "exec_command", tool_input: { cmd: "npm test" } },
+        { provider: "codex", kind: "tool_start" },
+      ),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.kind).toBe("tool_activity");
+    expect(result!.text).toContain("npm test");
+  });
+
+  it("classifies codex web_search_end as tool activity", () => {
+    const result = classifyEvent(
+      makeEvent(
+        "web_search_end",
+        { query: "latest tauri window flags" },
+        { provider: "codex", kind: "web_search_end" },
+      ),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.kind).toBe("tool_activity");
+    expect(result!.text).toContain("tauri");
   });
 });
 

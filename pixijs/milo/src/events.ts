@@ -1,4 +1,5 @@
 export type {
+  AgentEvent,
   ClaudeEvent,
   MiloMessage,
   MiloMessageKind,
@@ -8,4 +9,7 @@ export type {
 
 export { MessageQueue } from "./domain/message-queue.ts";
 export { classifyEvent, isHistoryMessage } from "./domain/event-classifier.ts";
-export { connectToClaudeEventStream } from "./infrastructure/claude-event-stream.ts";
+export {
+  connectToAgentEventStream,
+  connectToClaudeEventStream,
+} from "./infrastructure/agent-event-stream.ts";

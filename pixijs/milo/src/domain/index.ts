@@ -1,6 +1,7 @@
 export type {
   MiloMessageKind,
   MiloMessage,
+  AgentEvent,
   ClaudeEvent,
   HistoryMessage,
   ServerMessage,
