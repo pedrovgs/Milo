@@ -25,7 +25,7 @@ A lightweight TypeScript service that captures coding-agent activity and streams
 ## 📦 Project Structure
 
 ```
-claude/
+event-stream/
 ├── src/
 │   ├── types.ts      # 🔷 Event types, payload interfaces, server config
 │   ├── hook.ts       # 🪝 Hook handler — reads stdin, POSTs to server
@@ -46,7 +46,7 @@ claude/
 ### 1. Install dependencies
 
 ```bash
-cd claude/
+cd event-stream/
 npm install
 ```
 

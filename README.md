@@ -46,7 +46,7 @@ cd milo
 **2. Build and configure the event server**
 
 ```bash
-cd claude
+cd event-stream
 npm install
 npm run build
 npm run install-hooks                             # required only for Claude
@@ -73,7 +73,7 @@ open /Applications/Milo.app
 To manage the event server service:
 
 ```bash
-cd claude
+cd event-stream
 npm run service-status      # check if the service is running
 npm run uninstall-service   # stop and remove the Launch Agent
 MILO_EVENT_PROVIDERS=both npm run install-service  # re-install with provider mode
@@ -114,7 +114,7 @@ npm install
 ### 2. Set up the event server
 
 ```bash
-cd claude
+cd event-stream
 npm install
 npm run build
 
@@ -132,7 +132,7 @@ MILO_EVENT_PROVIDERS=both npm start
 ```
 
 For Codex, Milo tails `~/.codex/sessions` JSONL files. Codex sessions started with `--ephemeral` are not persisted, so they cannot be streamed via file tailing.
-See [`claude/README.md`](claude/README.md) for full backend details.
+See [`event-stream/README.md`](event-stream/README.md) for full backend details.
 
 ### 3. Run Milo in development mode
 
@@ -212,7 +212,7 @@ pixijs/milo/src/
 
 ```
 milo/
-  claude/                  # Event stream server (Claude + Codex adapters)
+  event-stream/                  # Event stream server (Claude + Codex adapters)
     src/
       types.ts             # Canonical event types and server config
       hook.ts              # Claude hook handler — reads stdin, POSTs to server
@@ -236,7 +236,7 @@ milo/
 
 1. **Claude Code** emits hook events piped to `hook.js`, which forwards them to the server.
 2. **Codex CLI** writes session JSONL files in `~/.codex/sessions`, and the server tails them.
-3. **The event server** (`claude/`) normalizes provider events, stores them in a ring buffer, and broadcasts them over WebSocket.
+3. **The event server** (`event-stream/`) normalizes provider events, stores them in a ring buffer, and broadcasts them over WebSocket.
 4. **Milo** (`pixijs/milo/`) connects to the WebSocket stream, classifies each event, queues a message, and triggers:
    - A **bark animation** 🐾 (randomly chosen, no repeats)
    - A **speech bubble** 💬 with context about what the coding agent is doing
@@ -268,7 +268,7 @@ The desktop overlay is configured as:
 | `npx prettier --check src/` | Check formatting |
 | `npx tsc --noEmit` | Type check |
 
-### claude/
+### event-stream/
 
 | Command | Description |
 |---------|-------------|

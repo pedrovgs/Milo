@@ -125,7 +125,7 @@ fi
 # ── Milo Event Server ─────────────────────────────────────────
 info "Setting up Milo event server..."
 
-cd "$MILO_ROOT/claude"
+cd "$MILO_ROOT/event-stream"
 npm install --silent
 npm run build
 ok "Event server built"
@@ -191,7 +191,7 @@ echo "    open /Applications/Milo.app"
 echo ""
 echo "  Useful commands:"
 echo ""
-echo "    Service status:     cd $MILO_ROOT/claude && npm run service-status"
-echo "    Stop service:       cd $MILO_ROOT/claude && npm run uninstall-service"
+echo "    Service status:     cd $MILO_ROOT/event-stream && npm run service-status"
+echo "    Stop service:       cd $MILO_ROOT/event-stream && npm run uninstall-service"
 echo "    Server logs:        ~/Library/Logs/Milo/"
 echo ""
