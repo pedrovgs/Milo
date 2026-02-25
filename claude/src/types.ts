@@ -1,3 +1,5 @@
+import path from "node:path";
+
 // All 18 Claude Code hook event names
 export const HOOK_EVENTS = [
   "SessionStart",
@@ -55,23 +57,53 @@ export interface NotificationPayload extends HookBasePayload {
 // Generic payload for events without extra fields
 export type HookPayload = HookBasePayload & Record<string, unknown>;
 
-// WebSocket message envelope
-export interface ClaudeEvent {
+export type ProviderName = "claude" | "codex";
+
+export type AgentEventKind =
+  | "session_start"
+  | "session_end"
+  | "user_prompt"
+  | "assistant_message"
+  | "tool_start"
+  | "tool_end"
+  | "task_completed"
+  | "task_interrupted"
+  | "web_search_start"
+  | "web_search_end"
+  | "unknown";
+
+// Provider-neutral WebSocket message envelope
+export interface AgentEvent {
+  provider: ProviderName;
+  kind: AgentEventKind;
   event: string;
   timestamp: number;
   session_id: string;
   data: Record<string, unknown>;
 }
 
+// Backward-compatible alias while frontend is still Claude-named.
+export type ClaudeEvent = AgentEvent;
+
 // Server configuration
 export interface ServerConfig {
   port: number;
   historySize: number;
   sendHistoryOnConnect: boolean;
+  providers: ProviderName[];
+  codexSessionsDir: string;
+  codexPollMs: number;
 }
 
 export const DEFAULT_CONFIG: ServerConfig = {
   port: 6271,
   historySize: 100,
   sendHistoryOnConnect: true,
+  providers: ["claude"],
+  codexSessionsDir: path.join(
+    process.env.HOME || process.env.USERPROFILE || "~",
+    ".codex",
+    "sessions",
+  ),
+  codexPollMs: 2000,
 };

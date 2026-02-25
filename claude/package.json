@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "test": "npm run build && node --test dist/__tests__",
     "start": "node dist/server.js",
     "install-hooks": "node dist/install.js install",
     "uninstall-hooks": "node dist/install.js uninstall",

@@ -1,15 +1,48 @@
 import http from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
-import { ClaudeEvent, DEFAULT_CONFIG, ServerConfig } from "./types.js";
+import {
+  AgentEvent,
+  DEFAULT_CONFIG,
+  ProviderName,
+  ServerConfig,
+} from "./types.js";
+import { mapClaudeHookPayload } from "./providers/claude.js";
+import { CodexSessionTailer } from "./providers/codex.js";
+
+function parsePositiveInt(value: string | undefined, fallback: number): number {
+  if (!value) return fallback;
+  const parsed = parseInt(value, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
+  return parsed;
+}
+
+function parseProviders(value: string | undefined): ProviderName[] {
+  if (!value) return DEFAULT_CONFIG.providers;
+
+  const requested = value
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (requested.includes("both")) return ["claude", "codex"];
+
+  const providers: ProviderName[] = [];
+  if (requested.includes("claude")) providers.push("claude");
+  if (requested.includes("codex")) providers.push("codex");
+  return providers.length > 0 ? providers : DEFAULT_CONFIG.providers;
+}
 
 class EventServer {
   private config: ServerConfig;
-  private history: ClaudeEvent[] = [];
+  private history: AgentEvent[] = [];
   private wss!: WebSocketServer;
   private httpServer!: http.Server;
+  private codexTailer: CodexSessionTailer | null = null;
+  private enabledProviders = new Set<ProviderName>();
 
   constructor(config: Partial<ServerConfig> = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
+    this.enabledProviders = new Set(this.config.providers);
   }
 
   start(): void {
@@ -18,6 +51,18 @@ class EventServer {
     });
 
     this.wss = new WebSocketServer({ server: this.httpServer });
+
+    if (this.enabledProviders.has("codex")) {
+      this.codexTailer = new CodexSessionTailer({
+        sessionsDir: this.config.codexSessionsDir,
+        pollMs: this.config.codexPollMs,
+        onEvent: (event) => this.pushEvent(event),
+      });
+      this.codexTailer.start();
+      console.log(
+        `[codex] Session tailer started (${this.config.codexSessionsDir})`,
+      );
+    }
 
     this.wss.on("connection", (ws) => {
       console.log(
@@ -41,9 +86,12 @@ class EventServer {
     });
 
     this.httpServer.listen(this.config.port, () => {
-      console.log(`[server] Claude Event Stream running on port ${this.config.port}`);
+      console.log(`[server] Milo Event Stream running on port ${this.config.port}`);
       console.log(`[server] HTTP:  http://localhost:${this.config.port}`);
       console.log(`[server] WS:    ws://localhost:${this.config.port}`);
+      console.log(
+        `[server] Providers: ${Array.from(this.enabledProviders).join(", ")}`,
+      );
     });
   }
 
@@ -69,6 +117,7 @@ class EventServer {
           clients: this.wss.clients.size,
           events: this.history.length,
           uptime: process.uptime(),
+          providers: Array.from(this.enabledProviders),
         })
       );
       return;
@@ -91,7 +140,13 @@ class EventServer {
       req.on("end", () => {
         try {
           const payload = JSON.parse(body);
-          const event = this.createEvent(payload);
+          if (!this.enabledProviders.has("claude")) {
+            res.writeHead(202, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: true, ignored: true }));
+            return;
+          }
+
+          const event = mapClaudeHookPayload(payload);
           this.pushEvent(event);
           res.writeHead(200, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ ok: true }));
@@ -108,23 +163,16 @@ class EventServer {
     res.end(JSON.stringify({ error: "Not found" }));
   }
 
-  private createEvent(payload: Record<string, unknown>): ClaudeEvent {
-    return {
-      event: (payload.hook_event_name as string) || "unknown",
-      timestamp: Date.now(),
-      session_id: (payload.session_id as string) || "unknown",
-      data: payload,
-    };
-  }
-
-  private pushEvent(event: ClaudeEvent): void {
+  private pushEvent(event: AgentEvent): void {
     this.history.push(event);
     if (this.history.length > this.config.historySize) {
       this.history.shift();
     }
 
     const message = JSON.stringify(event);
-    console.log(`[event] ${event.event} (session: ${event.session_id})`);
+    console.log(
+      `[event] ${event.provider}:${event.event} (${event.kind}, session: ${event.session_id})`,
+    );
 
     for (const client of this.wss.clients) {
       if (client.readyState === WebSocket.OPEN) {
@@ -135,6 +183,21 @@ class EventServer {
 }
 
 // CLI entry point
-const port = parseInt(process.env.CLAUDE_EVENT_PORT || "6271", 10);
-const server = new EventServer({ port });
+const port = parsePositiveInt(
+  process.env.CLAUDE_EVENT_PORT,
+  DEFAULT_CONFIG.port,
+);
+const providers = parseProviders(process.env.MILO_EVENT_PROVIDERS);
+const codexSessionsDir =
+  process.env.CODEX_SESSIONS_DIR || DEFAULT_CONFIG.codexSessionsDir;
+const codexPollMs = parsePositiveInt(
+  process.env.CODEX_POLL_MS,
+  DEFAULT_CONFIG.codexPollMs,
+);
+const server = new EventServer({
+  port,
+  providers,
+  codexSessionsDir,
+  codexPollMs,
+});
 server.start();
