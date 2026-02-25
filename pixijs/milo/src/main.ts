@@ -1,6 +1,7 @@
 import { Application, Sprite, Texture } from "pixi.js";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MessageQueue } from "./domain/message-queue.ts";
 import type {
   MiloMessage,
@@ -52,10 +53,58 @@ let sizeFactor = 1.0;
     autoDensity: true,
   });
   document.getElementById("pixi-container")!.appendChild(app.canvas);
+  const appWindow = getCurrentWindow();
+  const setDragActive = (active: boolean) =>
+    invoke("set_drag_active", { active }).catch((error) => {
+      console.error("[milo] Failed to set drag active state:", error);
+    });
+
+  let positionLocked = true;
+  const updateDragCursor = () => {
+    const cursor = positionLocked ? "default" : "grab";
+    document.body.style.cursor = cursor;
+    app.canvas.style.cursor = cursor;
+  };
+  updateDragCursor();
+
+  listen<boolean>("position-lock-changed", (e) => {
+    positionLocked = e.payload;
+    if (positionLocked) {
+      void setDragActive(false);
+    }
+    console.log(
+      `[milo] position lock: ${positionLocked ? "locked (click-through)" : "unlocked (draggable)"}`,
+    );
+    updateDragCursor();
+  });
+  app.canvas.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    if (!positionLocked) {
+      app.canvas.style.cursor = "grabbing";
+      void setDragActive(true);
+      void appWindow.startDragging().catch((error) => {
+        console.error("[milo] Failed to start dragging:", error);
+      });
+    }
+  });
+  app.canvas.addEventListener("pointerup", () => {
+    void setDragActive(false);
+  });
+  app.canvas.addEventListener("pointercancel", () => {
+    void setDragActive(false);
+  });
+  window.addEventListener("pointerup", () => {
+    void setDragActive(false);
+    if (!positionLocked) {
+      app.canvas.style.cursor = "grab";
+    }
+  });
+  window.addEventListener("blur", () => {
+    void setDragActive(false);
+  });
 
   const animations = await preloadAllAnimations();
   const character = createCharacter(app, animations);
-  const bg = createBackground(app);
   const bubble = createBubble(app, character);
   const messageQueue = new MessageQueue();
 
@@ -67,14 +116,23 @@ let sizeFactor = 1.0;
       app.screen.height,
     );
 
-    bg.scale.set(1);
-    bg.position.set(0, 0);
-
     bubble.setBaseScale(sizeFactor);
     bubble.container.position.set(
       character.x - 90 * sizeFactor,
       character.y - character.height * character.scale.y - 100 * sizeFactor,
     );
+
+    const bounds = character.getBounds();
+    void invoke("set_sprite_hit_zone", {
+      zone: {
+        x: bounds.x,
+        y: bounds.y,
+        width: bounds.width,
+        height: bounds.height,
+      },
+    }).catch((error) => {
+      console.error("[milo] Failed to update sprite hit zone:", error);
+    });
   }
 
   listen<number>("size-changed", (e) => {
@@ -133,44 +191,6 @@ function createCharacter(
   character.scale.set(0.5);
   app.stage.addChild(character);
   return character;
-}
-
-function createBackground(app: Application): Sprite {
-  const canvas = document.createElement("canvas");
-  canvas.width = app.screen.width;
-  canvas.height = app.screen.height;
-  const ctx = canvas.getContext("2d")!;
-  const radius = Math.hypot(canvas.width, canvas.height);
-  const grad = ctx.createRadialGradient(
-    canvas.width,
-    canvas.height,
-    0,
-    canvas.width,
-    canvas.height,
-    radius,
-  );
-  grad.addColorStop(0, "rgba(0, 0, 0, 0.35)");
-  grad.addColorStop(1, "rgba(0, 0, 0, 0)");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.globalCompositeOperation = "destination-in";
-  const leftMask = ctx.createLinearGradient(0, 0, canvas.width, 0);
-  leftMask.addColorStop(0, "rgba(0, 0, 0, 0)");
-  leftMask.addColorStop(1, "rgba(0, 0, 0, 1)");
-  ctx.fillStyle = leftMask;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  const topMask = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  topMask.addColorStop(0, "rgba(0, 0, 0, 0)");
-  topMask.addColorStop(1, "rgba(0, 0, 0, 1)");
-  ctx.fillStyle = topMask;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.globalCompositeOperation = "source-over";
-  const bg = new Sprite(Texture.from(canvas));
-  bg.position.set(0, 0);
-  app.stage.addChildAt(bg, 0);
-  return bg;
 }
 
 function createBubble(app: Application, character: Sprite): SpeechBubble {

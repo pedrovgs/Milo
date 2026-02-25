@@ -1,12 +1,12 @@
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tauri::menu::{
     CheckMenuItem, CheckMenuItemBuilder, Menu, MenuBuilder, MenuItem, MenuItemBuilder,
     SubmenuBuilder,
 };
 use tauri::tray::TrayIconBuilder;
 use tauri::{Emitter, Manager, Runtime};
-use tauri_plugin_positioner::{Position, WindowExt};
 
 const BASE_WIDTH: f64 = 700.0;
 const BASE_HEIGHT: f64 = 500.0;
@@ -29,12 +29,19 @@ struct SavedCustomReminderState {
     enabled: bool,
 }
 
+#[derive(serde::Serialize, serde::Deserialize, Clone, PartialEq, Eq)]
+struct SavedWindowPosition {
+    x: i32,
+    y: i32,
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
 struct Config {
     muted: bool,
     size_factor: f64,
     reminders: Vec<SavedReminderState>,
     custom_reminders: Vec<SavedCustomReminderState>,
+    window_position: Option<SavedWindowPosition>,
 }
 
 impl Default for Config {
@@ -60,11 +67,46 @@ impl Default for Config {
                 },
             ],
             custom_reminders: vec![],
+            window_position: None,
         }
     }
 }
 
 struct ConfigState(Mutex<Config>);
+
+#[derive(Clone)]
+struct SpriteHitZone {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+#[derive(serde::Deserialize)]
+struct SpriteHitZonePayload {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+struct PointerPassthroughState {
+    unlocked: AtomicBool,
+    drag_active: AtomicBool,
+    ignore_mouse: AtomicBool,
+    sprite_hit_zone: Mutex<Option<SpriteHitZone>>,
+}
+
+impl Default for PointerPassthroughState {
+    fn default() -> Self {
+        Self {
+            unlocked: AtomicBool::new(false),
+            drag_active: AtomicBool::new(false),
+            ignore_mouse: AtomicBool::new(true),
+            sprite_hit_zone: Mutex::new(None),
+        }
+    }
+}
 
 fn config_path<R: Runtime>(handle: &tauri::AppHandle<R>) -> std::path::PathBuf {
     handle
@@ -95,6 +137,26 @@ fn save_config<R: Runtime>(handle: &tauri::AppHandle<R>, config: &Config) {
 #[tauri::command]
 fn get_config(state: tauri::State<ConfigState>) -> Config {
     state.0.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn set_sprite_hit_zone(zone: SpriteHitZonePayload, state: tauri::State<PointerPassthroughState>) {
+    let normalized = if zone.width <= 0.0 || zone.height <= 0.0 {
+        None
+    } else {
+        Some(SpriteHitZone {
+            x: zone.x.max(0.0),
+            y: zone.y.max(0.0),
+            width: zone.width,
+            height: zone.height,
+        })
+    };
+    *state.sprite_hit_zone.lock().unwrap() = normalized;
+}
+
+#[tauri::command]
+fn set_drag_active(active: bool, state: tauri::State<PointerPassthroughState>) {
+    state.drag_active.store(active, Ordering::Relaxed);
 }
 
 // --- Menu event payloads ---
@@ -163,6 +225,10 @@ struct CustomSlot<R: Runtime> {
 struct MenuState<R: Runtime> {
     app_handle: tauri::AppHandle<R>,
     window: tauri::WebviewWindow<R>,
+    position_lock_item: CheckMenuItem<R>,
+    position_locked: AtomicBool,
+    has_custom_position: AtomicBool,
+    window_position: Mutex<Option<SavedWindowPosition>>,
     mute_item: MenuItem<R>,
     muted: AtomicBool,
     size_items: Vec<(f64, CheckMenuItem<R>)>,
@@ -219,6 +285,7 @@ impl<R: Runtime> MenuState<R> {
             size_factor,
             reminders,
             custom_reminders,
+            window_position: self.window_position.lock().unwrap().clone(),
         }
     }
 
@@ -230,19 +297,37 @@ impl<R: Runtime> MenuState<R> {
     }
 
     fn handle_event(&self, id: &str) {
+        if id == "position_lock" {
+            let should_lock = !self.position_locked.load(Ordering::Relaxed);
+            self.set_position_lock(should_lock);
+            if should_lock {
+                self.capture_window_position();
+            }
+            self.save();
+            return;
+        }
+
+        if id == "reset_position" {
+            self.reset_position();
+            self.save();
+            return;
+        }
+
         if id == "move_screen" {
             move_to_next_monitor(&self.window);
+            if self.has_custom_position.load(Ordering::Relaxed) {
+                self.capture_window_position();
+                self.save();
+            }
             return;
         }
 
         if id == "mute" {
             let was_muted = self.muted.fetch_xor(true, Ordering::Relaxed);
             let is_now_muted = !was_muted;
-            let _ = self.mute_item.set_text(if is_now_muted {
-                "Unmute"
-            } else {
-                "Mute"
-            });
+            let _ = self
+                .mute_item
+                .set_text(if is_now_muted { "Unmute" } else { "Mute" });
             let _ = self.app_handle.emit("mute-toggled", is_now_muted);
             self.save();
             return;
@@ -290,6 +375,10 @@ impl<R: Runtime> MenuState<R> {
         }
 
         if id == "quit" {
+            if !self.position_locked.load(Ordering::Relaxed) {
+                self.capture_window_position();
+                self.save();
+            }
             self.app_handle.exit(0);
         }
     }
@@ -308,8 +397,96 @@ impl<R: Runtime> MenuState<R> {
         let width = BASE_WIDTH * factor;
         let height = BASE_HEIGHT * factor;
         let _ = self.window.set_size(tauri::LogicalSize::new(width, height));
-        reposition_bottom_right(&self.window, width, height);
+        if self.has_custom_position.load(Ordering::Relaxed) {
+            let preferred = {
+                let saved = self.window_position.lock().unwrap().clone();
+                saved.or_else(|| {
+                    self.window
+                        .outer_position()
+                        .ok()
+                        .map(|position| SavedWindowPosition {
+                            x: position.x,
+                            y: position.y,
+                        })
+                })
+            };
+            if let Some(preferred) = preferred {
+                if let Some(clamped) =
+                    clamp_and_set_position_for_logical_size(&self.window, &preferred, width, height)
+                {
+                    *self.window_position.lock().unwrap() = Some(clamped);
+                }
+            } else {
+                reposition_bottom_right(&self.window, width, height);
+            }
+        } else {
+            reposition_bottom_right(&self.window, width, height);
+        }
         let _ = self.app_handle.emit("size-changed", factor);
+    }
+
+    fn set_position_lock(&self, locked: bool) {
+        let passthrough = self.app_handle.state::<PointerPassthroughState>();
+        self.position_locked.store(locked, Ordering::Relaxed);
+        passthrough.unlocked.store(!locked, Ordering::Relaxed);
+        if locked {
+            passthrough.drag_active.store(false, Ordering::Relaxed);
+        }
+        passthrough.ignore_mouse.store(locked, Ordering::Relaxed);
+
+        let _ = self.position_lock_item.set_checked(locked);
+        if !locked {
+            let _ = self.window.set_focus();
+        }
+
+        match self.window.set_ignore_cursor_events(locked) {
+            Ok(()) => {
+                println!(
+                    "[position] cursor events {}",
+                    if locked { "disabled" } else { "enabled" }
+                );
+            }
+            Err(error) => {
+                eprintln!("[position] failed to set ignore cursor events ({locked}): {error}");
+            }
+        }
+
+        let window = self.window.clone();
+        let app_handle = self.app_handle.clone();
+        let _ = app_handle.run_on_main_thread(move || {
+            if !locked {
+                let _ = window.set_focus();
+            }
+            if let Err(error) = window.set_ignore_cursor_events(locked) {
+                eprintln!(
+                    "[position] main-thread set_ignore_cursor_events failed ({locked}): {error}"
+                );
+            }
+        });
+        let _ = self.app_handle.emit("position-lock-changed", locked);
+    }
+
+    fn capture_window_position(&self) {
+        if let Some(saved) = clamp_and_set_current_position(&self.window) {
+            self.has_custom_position.store(true, Ordering::Relaxed);
+            *self.window_position.lock().unwrap() = Some(saved);
+        }
+    }
+
+    fn reset_position(&self) {
+        self.has_custom_position.store(false, Ordering::Relaxed);
+        *self.window_position.lock().unwrap() = None;
+        let size_factor = self
+            .size_items
+            .iter()
+            .find(|(_, item)| item.is_checked().unwrap_or(false))
+            .map(|(factor, _)| *factor)
+            .unwrap_or(1.0);
+        reposition_bottom_right(
+            &self.window,
+            BASE_WIDTH * size_factor,
+            BASE_HEIGHT * size_factor,
+        );
     }
 
     fn handle_reminder(&self, id: &str) -> Option<ReminderConfigEvent> {
@@ -385,7 +562,11 @@ impl<R: Runtime> MenuState<R> {
                 // Save config with updated name
                 let cfg_state = app_handle.state::<ConfigState>();
                 let mut cfg = cfg_state.0.lock().unwrap();
-                if let Some(cr) = cfg.custom_reminders.iter_mut().find(|cr| cr.slot == slot_idx) {
+                if let Some(cr) = cfg
+                    .custom_reminders
+                    .iter_mut()
+                    .find(|cr| cr.slot == slot_idx)
+                {
                     cr.name = new_name;
                 }
                 let cfg_clone = cfg.clone();
@@ -542,7 +723,12 @@ fn update_custom_title<R: Runtime>(slot: &CustomSlot<R>) {
     let label = if enabled {
         let hour = slot.current_hour.load(Ordering::Relaxed);
         let repeat = slot.current_repeat.load(Ordering::Relaxed);
-        format!("{} ({}, {})", name, format_hour(hour), format_repeat(repeat))
+        format!(
+            "{} ({}, {})",
+            name,
+            format_hour(hour),
+            format_repeat(repeat)
+        )
     } else {
         format!("{} (Off)", name)
     };
@@ -638,8 +824,7 @@ fn build_custom_slot<R: Runtime>(
     let rename =
         MenuItemBuilder::with_id(format!("{}_rename", prefix), "Rename...").build(manager)?;
 
-    let remove =
-        MenuItemBuilder::with_id(format!("{}_remove", prefix), "Remove").build(manager)?;
+    let remove = MenuItemBuilder::with_id(format!("{}_remove", prefix), "Remove").build(manager)?;
 
     let mut hour_items = Vec::new();
     for h in 0..24u32 {
@@ -651,8 +836,7 @@ fn build_custom_slot<R: Runtime>(
     }
 
     let time_label = format!("Time ({})", format_hour(initial_hour));
-    let mut time_sb =
-        SubmenuBuilder::with_id(manager, format!("{}_time", prefix), &time_label);
+    let mut time_sb = SubmenuBuilder::with_id(manager, format!("{}_time", prefix), &time_label);
     for (_, item) in &hour_items {
         time_sb = time_sb.item(item);
     }
@@ -673,11 +857,8 @@ fn build_custom_slot<R: Runtime>(
     }
 
     let repeat_label = format!("Repeat ({})", format_repeat(initial_repeat));
-    let mut repeat_sb = SubmenuBuilder::with_id(
-        manager,
-        format!("{}_repeat", prefix),
-        &repeat_label,
-    );
+    let mut repeat_sb =
+        SubmenuBuilder::with_id(manager, format!("{}_repeat", prefix), &repeat_label);
     for (_, item) in &repeat_items {
         repeat_sb = repeat_sb.item(item);
     }
@@ -747,6 +928,63 @@ fn format_repeat(minutes: u32) -> String {
     }
 }
 
+fn clamp_axis(value: i32, min: i32, max: i32) -> i32 {
+    if max < min {
+        min
+    } else {
+        value.clamp(min, max)
+    }
+}
+
+fn clamp_and_set_position_for_logical_size<R: Runtime>(
+    window: &tauri::WebviewWindow<R>,
+    preferred: &SavedWindowPosition,
+    logical_width: f64,
+    logical_height: f64,
+) -> Option<SavedWindowPosition> {
+    let monitor = window.current_monitor().ok().flatten()?;
+    let monitor_pos = monitor.position();
+    let monitor_size = monitor.size();
+    let scale = monitor.scale_factor();
+
+    let phys_width = (logical_width * scale).round() as i32;
+    let phys_height = (logical_height * scale).round() as i32;
+
+    let min_x = monitor_pos.x;
+    let min_y = monitor_pos.y;
+    let max_x = monitor_pos.x + monitor_size.width as i32 - phys_width;
+    let max_y = monitor_pos.y + monitor_size.height as i32 - phys_height;
+
+    let clamped = SavedWindowPosition {
+        x: clamp_axis(preferred.x, min_x, max_x),
+        y: clamp_axis(preferred.y, min_y, max_y),
+    };
+    let _ = window.set_position(tauri::PhysicalPosition::new(clamped.x, clamped.y));
+    Some(clamped)
+}
+
+fn clamp_and_set_current_position<R: Runtime>(
+    window: &tauri::WebviewWindow<R>,
+) -> Option<SavedWindowPosition> {
+    let monitor = window.current_monitor().ok().flatten()?;
+    let monitor_pos = monitor.position();
+    let monitor_size = monitor.size();
+    let current_position = window.outer_position().ok()?;
+    let current_size = window.outer_size().ok()?;
+
+    let min_x = monitor_pos.x;
+    let min_y = monitor_pos.y;
+    let max_x = monitor_pos.x + monitor_size.width as i32 - current_size.width as i32;
+    let max_y = monitor_pos.y + monitor_size.height as i32 - current_size.height as i32;
+
+    let clamped = SavedWindowPosition {
+        x: clamp_axis(current_position.x, min_x, max_x),
+        y: clamp_axis(current_position.y, min_y, max_y),
+    };
+    let _ = window.set_position(tauri::PhysicalPosition::new(clamped.x, clamped.y));
+    Some(clamped)
+}
+
 fn reposition_bottom_right<R: Runtime>(
     window: &tauri::WebviewWindow<R>,
     logical_width: f64,
@@ -757,11 +995,11 @@ fn reposition_bottom_right<R: Runtime>(
         let monitor_size = monitor.size();
         let scale = monitor.scale_factor();
 
-        let phys_width = (logical_width * scale) as i32;
-        let phys_height = (logical_height * scale) as i32;
+        let phys_width = (logical_width * scale).round() as i32;
+        let phys_height = (logical_height * scale).round() as i32;
 
-        let x = monitor_pos.x + monitor_size.width as i32 - phys_width;
-        let y = monitor_pos.y + monitor_size.height as i32 - phys_height;
+        let x = (monitor_pos.x + monitor_size.width as i32 - phys_width).max(monitor_pos.x);
+        let y = (monitor_pos.y + monitor_size.height as i32 - phys_height).max(monitor_pos.y);
 
         let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
     }
@@ -794,17 +1032,75 @@ fn move_to_next_monitor<R: Runtime>(window: &tauri::WebviewWindow<R>) {
     let next_size = next.size();
     let win_size = window.outer_size().unwrap_or_default();
 
-    let x = next_pos.x + next_size.width as i32 - win_size.width as i32;
-    let y = next_pos.y + next_size.height as i32 - win_size.height as i32;
+    let x = (next_pos.x + next_size.width as i32 - win_size.width as i32).max(next_pos.x);
+    let y = (next_pos.y + next_size.height as i32 - win_size.height as i32).max(next_pos.y);
 
     let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+}
+
+fn should_ignore_for_sprite_zone<R: Runtime>(
+    app_handle: &tauri::AppHandle<R>,
+    window: &tauri::WebviewWindow<R>,
+    zone: &SpriteHitZone,
+) -> bool {
+    let cursor = match app_handle.cursor_position() {
+        Ok(position) => position,
+        Err(_) => return false,
+    };
+    let window_pos = match window.outer_position() {
+        Ok(position) => position,
+        Err(_) => return false,
+    };
+    let scale = window.scale_factor().unwrap_or(1.0);
+
+    let left = window_pos.x as f64 + zone.x * scale;
+    let top = window_pos.y as f64 + zone.y * scale;
+    let right = left + zone.width * scale;
+    let bottom = top + zone.height * scale;
+
+    let inside = cursor.x >= left && cursor.x <= right && cursor.y >= top && cursor.y <= bottom;
+    !inside
+}
+
+fn start_pointer_passthrough_loop<R: Runtime + 'static>(
+    app_handle: tauri::AppHandle<R>,
+    window: tauri::WebviewWindow<R>,
+) {
+    std::thread::spawn(move || loop {
+        let state = app_handle.state::<PointerPassthroughState>();
+        let unlocked = state.unlocked.load(Ordering::Relaxed);
+        let drag_active = state.drag_active.load(Ordering::Relaxed);
+
+        let should_ignore = if !unlocked {
+            true
+        } else if drag_active {
+            false
+        } else {
+            let zone = state.sprite_hit_zone.lock().unwrap().clone();
+            match zone {
+                Some(zone) => should_ignore_for_sprite_zone(&app_handle, &window, &zone),
+                None => false,
+            }
+        };
+
+        let previous = state.ignore_mouse.swap(should_ignore, Ordering::Relaxed);
+        if previous != should_ignore {
+            let _ = window.set_ignore_cursor_events(should_ignore);
+        }
+
+        std::thread::sleep(Duration::from_millis(16));
+    });
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_positioner::init())
-        .invoke_handler(tauri::generate_handler![get_config])
+        .invoke_handler(tauri::generate_handler![
+            get_config,
+            set_sprite_hit_zone,
+            set_drag_active
+        ])
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
@@ -815,8 +1111,9 @@ pub fn run() {
             }
 
             // Load persisted config
-            let config = load_config(app.handle());
+            let mut config = load_config(app.handle());
             app.manage(ConfigState(Mutex::new(config.clone())));
+            app.manage(PointerPassthroughState::default());
 
             let window = app.get_webview_window("main").unwrap();
 
@@ -827,13 +1124,49 @@ pub fn run() {
                 let _ = window.set_size(tauri::LogicalSize::new(width, height));
             }
 
-            let _ = window.move_window(Position::BottomRight);
+            let current_width = BASE_WIDTH * config.size_factor;
+            let current_height = BASE_HEIGHT * config.size_factor;
+
+            if let Some(saved) = &config.window_position {
+                if let Some(clamped) = clamp_and_set_position_for_logical_size(
+                    &window,
+                    saved,
+                    current_width,
+                    current_height,
+                ) {
+                    if clamped != *saved {
+                        config.window_position = Some(clamped);
+                        save_config(app.handle(), &config);
+                    }
+                } else {
+                    reposition_bottom_right(&window, current_width, current_height);
+                    config.window_position = None;
+                    save_config(app.handle(), &config);
+                }
+            } else {
+                reposition_bottom_right(&window, current_width, current_height);
+            }
+
+            let cfg_state = app.handle().state::<ConfigState>();
+            *cfg_state.0.lock().unwrap() = config.clone();
+
             window.show().unwrap();
             window.set_ignore_cursor_events(true).unwrap();
+            let passthrough = app.handle().state::<PointerPassthroughState>();
+            passthrough.unlocked.store(false, Ordering::Relaxed);
+            passthrough.drag_active.store(false, Ordering::Relaxed);
+            passthrough.ignore_mouse.store(true, Ordering::Relaxed);
+            let _ = app.handle().emit("position-lock-changed", true);
 
             // Menu items
             let move_item =
                 MenuItemBuilder::with_id("move_screen", "Move to other screen").build(app)?;
+            let position_lock_item =
+                CheckMenuItemBuilder::with_id("position_lock", "Lock position (click-through)")
+                    .checked(true)
+                    .build(app)?;
+            let reset_position_item =
+                MenuItemBuilder::with_id("reset_position", "Reset to bottom-right").build(app)?;
             let mute_label = if config.muted { "Unmute" } else { "Mute" };
             let mute_item = MenuItemBuilder::with_id("mute", mute_label).build(app)?;
 
@@ -856,8 +1189,7 @@ pub fn run() {
             let cid_enabled = saved_cid.map(|r| r.enabled).unwrap_or(true);
             let cid_value = saved_cid.map(|r| r.value).unwrap_or(16);
 
-            let cid_options: Vec<(u32, String)> =
-                (0..24).map(|h| (h, format_hour(h))).collect();
+            let cid_options: Vec<(u32, String)> = (0..24).map(|h| (h, format_hour(h))).collect();
             let cid_refs: Vec<(u32, &str)> =
                 cid_options.iter().map(|(h, s)| (*h, s.as_str())).collect();
             let cid = build_reminder_group(
@@ -918,6 +1250,8 @@ pub fn run() {
 
             let mut menu_builder = MenuBuilder::new(app)
                 .item(&move_item)
+                .item(&position_lock_item)
+                .item(&reset_position_item)
                 .item(&mute_item)
                 .separator()
                 .item(&size_normal)
@@ -950,6 +1284,10 @@ pub fn run() {
             let state = MenuState {
                 app_handle: app.handle().clone(),
                 window: window.clone(),
+                position_lock_item: position_lock_item.clone(),
+                position_locked: AtomicBool::new(true),
+                has_custom_position: AtomicBool::new(config.window_position.is_some()),
+                window_position: Mutex::new(config.window_position.clone()),
                 mute_item: mute_item.clone(),
                 muted: AtomicBool::new(config.muted),
                 size_items: vec![
@@ -968,6 +1306,7 @@ pub fn run() {
             });
 
             tray_builder.build(app)?;
+            start_pointer_passthrough_loop(app.handle().clone(), window.clone());
 
             Ok(())
         })
