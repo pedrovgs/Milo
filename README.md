@@ -81,6 +81,16 @@ MILO_EVENT_PROVIDERS=both npm run install-service  # re-install with provider mo
 
 Server logs are written to `~/Library/Logs/Milo/`.
 
+### Move Milo anywhere on screen
+
+Use the tray menu:
+
+1. Uncheck **Lock position (click-through)**
+2. Drag Milo to any position
+3. Check **Lock position (click-through)** again to keep the new position and restore click-through mode
+
+Use **Reset to bottom-right** anytime to snap Milo back to the default corner.
+
 ## 🏗️ Architecture Overview
 
 ```
