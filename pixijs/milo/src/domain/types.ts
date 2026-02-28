@@ -13,19 +13,26 @@ export interface MiloMessage {
   timestamp: number;
 }
 
-export interface ClaudeEvent {
+export type AgentProvider = "claude" | "codex";
+
+export interface AgentEvent {
+  provider?: AgentProvider;
+  kind?: string;
   event: string;
   timestamp: number;
   session_id: string;
   data: Record<string, unknown>;
 }
 
+// Backward-compatible alias while the rest of frontend migrates.
+export type ClaudeEvent = AgentEvent;
+
 export interface HistoryMessage {
   type: "history";
-  events: ClaudeEvent[];
+  events: AgentEvent[];
 }
 
-export type ServerMessage = ClaudeEvent | HistoryMessage;
+export type ServerMessage = AgentEvent | HistoryMessage;
 
 export type ReminderType = "daily" | "hourly";
 
